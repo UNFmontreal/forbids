@@ -1,0 +1,68 @@
+# Tasks
+
+## 1. Phase 0 — Conformance tests and fixtures
+
+- [x] 1.1 Add the `make_bids` synthetic dataset builder and instrument metadata presets to `tests/conftest.py`; verify with a test that a built dataset with root-level and file-level sidecars is indexed by pybids with the expected subjects, sessions and inherited metadata
+- [x] 1.2 Write `tests/spec/test_sidecar_constraints.py` with one test per `sidecar-constraints` scenario, marking failing ones `xfail(strict=True, reason="deviation #N")`; verify `pytest tests/spec` passes with only xfails
+- [x] 1.3 Write `tests/spec/test_protocol_schema.py` covering every `protocol-schema` scenario with strict xfails for known gaps; verify `pytest tests/spec` passes
+- [x] 1.4 Write `tests/spec/test_instrument_grouping.py` covering every `instrument-grouping` scenario with strict xfails; verify `pytest tests/spec` passes
+- [x] 1.5 Write `tests/spec/test_protocol_init.py` covering every `protocol-init` scenario with strict xfails; verify `pytest tests/spec` passes
+- [x] 1.6 Write `tests/spec/test_session_validation.py` covering every `session-validation` scenario with strict xfails; verify `pytest tests/spec` passes
+- [x] 1.7 Write `tests/spec/test_cli.py` covering every `cli` scenario (invoking the entry point, checking exit codes and output) with strict xfails; verify `pytest tests/spec` passes
+- [x] 1.8 Add `tests/integration/test_spine_generic.py` (marker `integration`, skipped when `data-multi-subject/` is absent) running `init` then `validate` of one subject; verify it is skipped by default and runs with `pytest -m integration`
+- [ ] 1.9 Record the measured gap: list every xfail with its deviation number in the phase-0 PR description, and update proposal.md Known Deviations if tests reveal unlisted or non-existent deviations; verify each xfail reason maps to a listed deviation
+
+## 2. Phase A — Plain JSON Schema (#10, #8 renaming)
+
+- [ ] 2.1 Implement preset-to-JSON-Schema and recursive metadata-to-schema generation as plain dicts (design D3); verify the `sidecar-constraints` preset and nested-field tests pass without xfail
+- [ ] 2.2 Implement series schema assembly with `__instrument__` enum plus `if`/`then` variants and the `bids` block; verify `protocol-schema` instrument-variant and folder-layout tests pass
+- [ ] 2.3 Switch validation to the draft 2020-12 `jsonschema` validator and remove the `Unset`/root-error reformatting in `process_validation`; verify per-field error reporting and unknown-instrument tests pass
+- [ ] 2.4 Remove keyword renaming (`__` suffix) from schema generation and metadata preparation; verify the field-names-preserved test passes
+- [ ] 2.5 Remove `apischema` and `openapi-schema-validator` from `pyproject.toml` and delete dead code (`compare_schema`, unused `factor_entities` plumbing in schema generation); verify `pip install -e .` and the full test suite pass
+- [ ] 2.6 Document the series schema format in README (structure, `bids` block, regeneration note); verify the documented example validates with `jsonschema`
+
+## 3. Phase B — Data files and effective metadata (#7)
+
+- [ ] 3.1 Create `forbids/bidsio.py` listing data files per datatype, their effective metadata via pybids inheritance, and series keys (design D4); verify unit tests on builder datasets with inherited sidecars
+- [ ] 3.2 Port init to learn from data files and effective metadata; verify `protocol-init` inherited-metadata, sidecar-less data file and series-identification tests pass
+- [ ] 3.3 Port validation to check data files with effective metadata and to detect unexpected data files instead of `.json` files; verify `session-validation` data-file, override and unexpected-file tests pass
+- [ ] 3.4 Ensure companion files are never reported; verify the companion-files-not-checked test passes
+
+## 4. Phase C — Session context and instrument errors (#6, #8)
+
+- [ ] 4.1 Create `forbids/instrument.py` with instrument key and `session_context` returning context and conflicts (design D5); verify unit tests for shared, absent and conflicting tags
+- [ ] 4.2 Use the session context in validation and report inconsistent session instruments; verify the `instrument-grouping` session-context and two-scanner tests pass
+- [ ] 4.3 Replace the `"unknown"` placeholder: error on missing instrument tag in validation, warning and exemplar exclusion in init; verify missing-instrument-tag tests pass
+
+## 5. Phase D — Optional rules and run counts (#4, #5)
+
+- [ ] 5.1 Implement the rule parser/whitelist and evaluator (design D6) with errors for invalid syntax, disallowed nodes and missing tags; verify `protocol-schema` grammar, sandboxing and missing-tag tests pass
+- [ ] 5.2 Compile all rules when loading the protocol schema and fail before validation on an invalid rule; verify the rules-validated-at-load-time test passes
+- [ ] 5.3 Replace `optional` + `required_for_instruments` presence logic in validation with rule evaluation against the session context; verify `session-validation` presence tests pass
+- [ ] 5.4 Derive the `optional` rule in init from per-group presence with partial-presence warnings (design D7); verify `protocol-init` derived-optional and partial-presence tests pass
+- [ ] 5.5 Compute `min_runs`/`max_runs` over sessions where the series is present and skip run-count checks for absent series; verify run-count tests in `protocol-init` and `session-validation` pass
+- [ ] 5.6 Document the `optional` rule language with examples in README; verify each documented example parses and evaluates as described via a doc-example test
+
+## 6. Phase E — Datatypes from the BIDS schema (#1)
+
+- [ ] 6.1 Resolve datatype→modality from `bidsschematools` `rules.modalities` and load `config/<modality>_tags.json` (design D8); verify supported/new-datatype tests pass and `perf` is processed with the MRI config
+- [ ] 6.2 Warn and skip unsupported datatypes in init and validation; verify unsupported-datatype tests in `sidecar-constraints` and `session-validation` pass
+- [ ] 6.3 Raise an error naming the field for unsupported presets; verify the invalid-preset test passes
+
+## 7. Phase F — CLI (#2, #3, #9)
+
+- [ ] 7.1 Move the CLI to argparse subcommands with usage on unknown command (design D9); verify the unknown-command test passes
+- [ ] 7.2 Propagate `--session-specific` to series identification and schema paths; verify session-specific init tests in `cli`, `protocol-init` and `protocol-schema` pass
+- [ ] 7.3 Make error report lines include kind, path, field path and message, and init report failing series with continue-on-failure; verify `cli` error-reporting and init-outcome tests pass
+- [ ] 7.4 Update README usage section for the subcommands and options; verify `forbids --help` output matches the documented usage
+
+## 8. Phase Z — Integration verification
+
+- [ ] 8.1 Confirm no `xfail` markers remain under `tests/spec`; verify with `grep -r xfail tests/spec` returning nothing and `pytest` passing
+- [ ] 8.2 Run the spine-generic integration test locally; verify `pytest -m integration` passes
+- [ ] 8.3 Reconcile specs with any corrections made during implementation; verify `openspec validate baseline-specs --strict` passes
+
+## Workflow follow-up
+
+- Archive `baseline-specs` once all tasks are complete and reviewed; archiving creates the main specs under `openspec/specs/`.
+- Verify the archived result with `openspec list --specs` and `openspec validate --specs`.

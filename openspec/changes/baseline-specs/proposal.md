@@ -35,6 +35,15 @@ forBIDS has no specification: its behavior is only defined by the code, which co
 8. Missing instrument tags are silently coerced to the string `"unknown"`.
 9. Unknown CLI commands exit non-zero without a message.
 10. Series schemas use an OpenAPI `oneOf` + `discriminator` that the validator does not apply: any metadata deviation surfaces as a single root error aggregating all instrument branches, which is then misreported as "non-existing schema for instrument"; the deviating field is never reported. Metadata keys colliding with Python keywords are also renamed with a `__` suffix.
+11. `init` crashes on Python 3.13 (the devcontainer's version; the project allows >=3.11): the tag configuration is opened by using a `Path` as a context manager.
+12. `init` without session factoring crashes on multi-session data (`session` passed twice to the layout query).
+13. Multi-instrument grouping never succeeds: subject coverage is checked against only the last instrument group's tags, so `init` fails even on consistent multi-vendor data.
+14. An unsupported constraint preset raises an error naming an internal schema name (e.g. `Variant_EchoTime`) but not the offending preset.
+15. Series schemas are loaded lazily during validation, and an invalid schema file raises an error that does not name the file.
+16. An instrument tag with a numeric value (e.g. `MagneticFieldStrength`) crashes validation when composing the instrument key.
+17. Validating a session given as a list of labels (as the CLI always passes them) does not find that session's session-specific schemas, so its files are reported as unexpected.
+18. Reported validation errors show the internal exception class (`ValidationError`, `BIDSFileError`) instead of the error kind.
+19. With `DEBUG` set, log lines show source locations but debug-level messages are still filtered out.
 
 ## Capabilities
 
