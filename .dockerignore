@@ -1,0 +1,8 @@
+# Allowlist: only send what the image build needs to the build context
+*
+!pyproject.toml
+!README.md
+!LICENSE
+!src/
+**/__pycache__
+**/*.py[co]

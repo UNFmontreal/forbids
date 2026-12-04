@@ -1,10 +1,16 @@
 // For format details, see https://aka.ms/devcontainer.json. For config options, see the README at:
-// https://github.com/microsoft/vscode-dev-containers/tree/v0.222.0/containers/python-3-miniconda
+// https://github.com/devcontainers/images/tree/main/src/python
 {
-	"name": "Python Environment",
+	"name": "forbids",
 	"build": {
 		"dockerfile": "Dockerfile",
 		"context": ".."
+	},
+	"features": {
+		"ghcr.io/devcontainers/features/node:1": {
+			"version": "lts"
+		},
+		"ghcr.io/jrussellsmyth/devcontainer-features/openspec:1": {}
 	},
 	"customizations": {
 		"vscode": {
@@ -20,25 +26,22 @@
 				"ms-python.black-formatter",
 				"ms-vsliveshare.vsliveshare",
 				"ryanluker.vscode-coverage-gutters",
-				"bungcip.better-toml",
+				"tamasfe.even-better-toml",
 				"GitHub.copilot"
 			],
 			"settings": {
 				"python.defaultInterpreterPath": "/usr/local/bin/python",
-				"black-formatter.path": [
-					"/usr/local/py-utils/bin/black"
-				],
-				"pylint.path": [
-					"/usr/local/py-utils/bin/pylint"
-				],
-				"flake8.path": [
-					"/usr/local/py-utils/bin/flake8"
-				],
-				"isort.path": [
-					"/usr/local/py-utils/bin/isort"
-				]
+				// use the tool versions pinned in pyproject.toml (installed in the image)
+				"black-formatter.importStrategy": "fromEnvironment",
+				"pylint.importStrategy": "fromEnvironment",
+				"flake8.importStrategy": "fromEnvironment",
+				"isort.importStrategy": "fromEnvironment"
 			}
 		}
 	},
-	"onCreateCommand": "pre-commit install-hooks"
+	"postCreateCommand": "pip install --no-deps -e . && pre-commit install --install-hooks",
+	// Persist Claude Code login/settings from the host (the directory must exist on the host).
+	"mounts": [
+		"source=${localEnv:HOME}/.claude,target=/home/vscode/.claude,type=bind"
+	]
 }

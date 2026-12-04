@@ -5,8 +5,7 @@ import logging
 import os
 import re
 from dataclasses import dataclass, make_dataclass
-from typing import (Annotated, Any, Dict, Iterator, Literal, NewType, Tuple,
-                    Union)
+from typing import Annotated, Any, Iterator, Literal, NewType, Tuple, Union
 
 import bids.layout
 import jsonschema
@@ -167,7 +166,7 @@ def compare_schema(sc1: dataclass, sc2: dataclass) -> bool:
 
 def get_instrument_key(
     sidecar_data: dict[str, Any],
-    instrument_tags: List[str],
+    instrument_tags: list[str],
 ):
     # composes a instrument key from the metadata and tags list
     return "-".join([sidecar_data.get(instr_tag, "unknown") for instr_tag in instrument_tags])
@@ -175,7 +174,7 @@ def get_instrument_key(
 
 def prepare_metadata(
     sidecar: bids.layout.BIDSJSONFile,
-    instrument_tags: List[str],
+    instrument_tags: list[str],
 ):
     # prepares sidecar data for use with json_schema
 
