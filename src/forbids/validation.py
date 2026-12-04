@@ -3,15 +3,15 @@ from __future__ import annotations
 import logging
 import os
 
-lgr = logging.getLogger(__name__)
-DEBUG = bool(os.environ.get("DEBUG", False))
-lgr.setLevel(logging.DEBUG if DEBUG else logging.INFO)
-
 import bids
 from jsonschema._utils import Unset
 from jsonschema.exceptions import ValidationError
 
 from . import schema
+
+lgr = logging.getLogger(__name__)
+DEBUG = bool(os.environ.get("DEBUG", False))
+lgr.setLevel(logging.DEBUG if DEBUG else logging.INFO)
 
 
 class BIDSJSONError(ValidationError):
@@ -137,7 +137,11 @@ def process_validation(layout, subject, session):
         no_error = False
 
         formatted_message = error.message
-        if len(error.path) == 0 and not isinstance(error.instance, Unset) and not error.relative_schema_path[0] == 'required':
+        if (
+            len(error.path) == 0
+            and not isinstance(error.instance, Unset)
+            and not error.relative_schema_path[0] == "required"
+        ):
             formatted_message = f"non-existing schema for instrument {error.instance['__instrument__']}"
 
         lgr.error(
