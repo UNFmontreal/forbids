@@ -39,5 +39,9 @@
 			}
 		}
 	},
-	"postCreateCommand": "pip install --no-deps -e . && pre-commit install --install-hooks"
+	"postCreateCommand": "pip install --no-deps -e . && pre-commit install --install-hooks",
+	// Persist Claude Code login/settings from the host (the directory must exist on the host).
+	"mounts": [
+		"source=${localEnv:HOME}/.claude,target=/home/vscode/.claude,type=bind"
+	]
 }
