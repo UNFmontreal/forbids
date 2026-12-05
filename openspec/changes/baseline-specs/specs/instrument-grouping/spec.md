@@ -47,19 +47,23 @@ A data file lacking one of its series' instrument tags SHALL produce an explicit
 - **THEN** a validation error names the file and the missing `Manufacturer` tag
 
 ### Requirement: Session context
-For each validated session, forBIDS SHALL build a session context mapping each instrument tag to the value shared by the own sidecars of all the session's data files that carry that tag.
+Metadata of acquisitions SHALL be checked per series only; the session context SHALL be used only to evaluate the `optional` rule of a series absent from the session. A field referenced by such a rule SHALL take the value found in the own sidecars of the session's acquisitions; fields not referenced by the rule SHALL NOT be compared across acquisitions.
 
 #### Scenario: Context from multiple files
-- **WHEN** a session's T1w, bold and dwi data files all have `Manufacturer` = `Siemens` and `ManufacturersModelName` = `Prisma`
-- **THEN** the session context has `Manufacturer` = `Siemens` and `ManufacturersModelName` = `Prisma`
+- **WHEN** a session's T1w and bold data files both have `Manufacturer` = `Siemens` and `ManufacturersModelName` = `Prisma`, and an absent series' rule references both fields
+- **THEN** the rule is evaluated with `Manufacturer` = `Siemens` and `ManufacturersModelName` = `Prisma`
 
 #### Scenario: Tag absent from all files
-- **WHEN** no data file in the session has `ReceiveCoilName`
-- **THEN** the session context has no `ReceiveCoilName` entry
+- **WHEN** no data file in the session has `StationName` and an absent series' rule references `StationName`
+- **THEN** the rule cannot be evaluated because `StationName` is missing from the session context
 
-### Requirement: Inconsistent session instrument
-If data files within one session disagree on the value of an instrument tag, validation SHALL report an error naming the tag and the conflicting values with their files.
+#### Scenario: Unreferenced fields may differ
+- **WHEN** a session's T1w has `ReceiveCoilName` = `HeadNeck_64` and its spine acquisition has `ReceiveCoilName` = `Spine_32`, and no absent series' rule references `ReceiveCoilName`
+- **THEN** no error is reported about `ReceiveCoilName`
+
+### Requirement: Ambiguous rule value
+If a field referenced by the `optional` rule of an absent series has several distinct values in the own sidecars of the session's acquisitions, validation SHALL report an error naming the series, the field, and the conflicting values with their files.
 
 #### Scenario: Two scanners in one session
-- **WHEN** a session's T1w has `ManufacturersModelName` = `Prisma` and its bold has `ManufacturersModelName` = `Skyra`
-- **THEN** a validation error reports the conflict on `ManufacturersModelName` listing both files
+- **WHEN** a session's T1w has `ManufacturersModelName` = `Prisma`, its bold has `ManufacturersModelName` = `Skyra`, and the rule of an absent series references `ManufacturersModelName`
+- **THEN** a validation error reports the ambiguous `ManufacturersModelName` listing both values and files

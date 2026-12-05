@@ -194,7 +194,7 @@ def test_conditional_optional(tmp_path):
 
 @pytest.mark.xfail(
     strict=True,
-    reason="#5 optional rules not evaluated; #4 run counts on absent series; #16 numeric instrument tag crash",
+    reason="#5 optional rules not evaluated; #4 run counts on absent series",
 )
 def test_compound_rule(tmp_path):
     rule = "Manufacturer in ['GE', 'Philips'] and MagneticFieldStrength < 3"
@@ -239,9 +239,9 @@ def test_syntax_error_in_rule(tmp_path):
 
 @pytest.mark.xfail(strict=True, reason="#5 optional rules not evaluated")
 def test_tag_missing_from_context(tmp_path):
-    instrument = {k: v for k, v in SIEMENS_PRISMA.items() if k != "ReceiveCoilName"}
-    result = _missing_bold(tmp_path / "ds", instrument, "ReceiveCoilName == 'HeadNeck_64'")
+    assert "StationName" not in SIEMENS_PRISMA
+    result = _missing_bold(tmp_path / "ds", SIEMENS_PRISMA, "StationName == 'MRC35049'")
     rule_issues = result.of_kind("rule")
     assert len(rule_issues) == 1
     assert "task-rest_bold" in (rule_issues[0].file or "") + rule_issues[0].message
-    assert "ReceiveCoilName" in rule_issues[0].message
+    assert "StationName" in rule_issues[0].message

@@ -12,7 +12,7 @@ from importlib.resources import files
 import bids
 from jsonschema.exceptions import ValidationError
 
-from . import bidsio, schema
+from . import bidsio, instrument, schema
 
 configs = {}
 lgr = logging.getLogger(__name__)
@@ -116,12 +116,21 @@ def generate_series_model(
         instrument_query_tags.append(instrument_tag)
 
         exemplars_by_instrument_group = {}
-        # groups exemplars by instrument tags
+        grouped_exemplars = []
+        # groups exemplars by instrument tags, excluding those lacking a tag
         for acq in exemplars:
-            instr_grp = tuple(
-                (instr_tag, acq.metadata.get(instr_tag, "unknown")) for instr_tag in instrument_query_tags
-            )
+            missing = [tag for tag in instrument_query_tags if tag not in acq.metadata]
+            if missing:
+                lgr.warning(
+                    "excluding %s from exemplars: missing instrument tag(s) %s", acq.relpath, ", ".join(missing)
+                )
+                continue
+            instr_grp = tuple((instr_tag, acq.metadata[instr_tag]) for instr_tag in instrument_query_tags)
             exemplars_by_instrument_group.setdefault(instr_grp, []).append(acq)
+            grouped_exemplars.append(acq)
+        if not grouped_exemplars:
+            lgr.warning("failed to group %s with %s: no exemplar", series_name, str(instrument_query_tags))
+            continue
 
         try:
             # attempt to generate the schema
@@ -141,7 +150,9 @@ def generate_series_model(
 
         # one instrument grouping scheme worked!
         runs = Counter((acq.entities["subject"], acq.entities.get("session")) for acq in series_acquisitions)
-        instruments_non_optional = {schema.get_instrument_key(acq.metadata, instrument_query_tags) for acq in exemplars}
+        instruments_non_optional = {
+            instrument.instrument_key(acq.metadata, instrument_query_tags) for acq in grouped_exemplars
+        }
         runs_per_session = [runs.get(subject_session, 0) for subject_session in _sessions(bids_layout, series_entities)]
 
         # generate paths and folder

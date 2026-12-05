@@ -88,7 +88,7 @@ The `optional` field SHALL be `true` (series may always be absent), `false` (ser
 - **THEN** the series must be present in that session
 
 ### Requirement: Rule expression grammar
-A rule expression SHALL support: comparisons of an instrument tag with a string or number literal using `==`, `!=`, `<`, `<=`, `>`, `>=`; membership `Tag in [literal, ...]`; boolean `and`, `or`, `not`; parentheses; and literals `true`/`false`. Identifiers SHALL refer only to session context tags.
+A rule expression SHALL support: comparisons of a metadata field with a string or number literal using `==`, `!=`, `<`, `<=`, `>`, `>=`; membership `Tag in [literal, ...]`; boolean `and`, `or`, `not`; parentheses; and literals `true`/`false`. Identifiers SHALL name metadata fields, resolved from the session context.
 
 #### Scenario: Compound rule
 - **WHEN** the rule is `Manufacturer in ['GE', 'Philips'] and MagneticFieldStrength < 3` and the context has `Manufacturer` = `GE`, `MagneticFieldStrength` = 1.5
@@ -99,7 +99,7 @@ A rule expression SHALL support: comparisons of an instrument tag with a string 
 - **THEN** the rule evaluates to false
 
 ### Requirement: Rule expressions are sandboxed
-Rule evaluation SHALL NOT allow function calls, attribute access, indexing beyond membership lists, assignment, or access to any name other than session context tags.
+Rule evaluation SHALL NOT allow function calls, attribute access, indexing beyond membership lists, assignment, or access to any name other than metadata fields resolved from the session context.
 
 #### Scenario: Function call rejected
 - **WHEN** a rule contains `__import__('os').system('ls')`
@@ -116,5 +116,5 @@ All rule expressions SHALL be parsed and checked against the grammar when the pr
 When a rule references a tag absent from the session context, evaluation SHALL fail and produce a validation error naming the series and the missing tag, instead of defaulting to true or false.
 
 #### Scenario: Tag missing from context
-- **WHEN** the rule is `ReceiveCoilName == 'HeadNeck_64'` and no data file in the session has `ReceiveCoilName`
-- **THEN** a validation error reports that the optional rule for the series cannot be evaluated because `ReceiveCoilName` is missing
+- **WHEN** the rule is `StationName == 'MRC35049'` and no data file in the session has `StationName`
+- **THEN** a validation error reports that the optional rule for the series cannot be evaluated because `StationName` is missing

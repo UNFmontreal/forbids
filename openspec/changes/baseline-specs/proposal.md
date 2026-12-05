@@ -51,7 +51,7 @@ forBIDS has no specification: its behavior is only defined by the code, which co
 
 - `cli`: command-line interface — `init` and `validate` commands, options, exit codes and error reporting.
 - `protocol-init`: learning a protocol schema from exemplar BIDS data, including derivation of `optional` rules and run-count constraints.
-- `instrument-grouping`: grouping data by instrument tags from coarse to fine, and building the session context used to evaluate rules.
+- `instrument-grouping`: grouping data by instrument tags from coarse to fine, and resolving session values (session context) used to evaluate the `optional` rule of absent series.
 - `sidecar-constraints`: metadata constraint presets (`=`, `*`, `~=tol`, `r<regex>`), per-modality tag configuration, and datatype support resolved from the BIDS specification.
 - `protocol-schema`: the `.forbids/` folder layout and per-series schema file format, including the instrument discriminator, the `bids` block and the `optional` rule language.
 - `session-validation`: checking a subject/session against the protocol schema — series presence, run counts, metadata compliance and unexpected data files.

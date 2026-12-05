@@ -6,7 +6,7 @@ import os
 import bids
 from jsonschema.exceptions import ValidationError
 
-from . import bidsio, schema
+from . import bidsio, instrument, schema
 
 lgr = logging.getLogger(__name__)
 DEBUG = bool(os.environ.get("DEBUG", False))
@@ -77,12 +77,15 @@ def validate(bids_layout: bids.BIDSLayout, **entities: dict[str, str | list]):
 
                 lgr.debug(query_entities)
 
-                session_instrument_tags = {
-                    k: bids_layout.__getattr__(f"get_{k}")(subject=subject, session=session)[0]
-                    for k in bidsfile_constraints["instrument_tags"]
-                }
-                session_instrument_key = schema.get_instrument_key(
-                    session_instrument_tags, bidsfile_constraints["instrument_tags"]
+                # instrument of the session, from its acquisitions' own sidecars (used if the series is absent)
+                instrument_tags = bidsfile_constraints["instrument_tags"]
+                session_values = instrument.resolve(
+                    instrument_tags, bidsio.acquisitions(bids_layout, subject=subject, session=session)
+                )
+                session_instrument_key = (
+                    instrument.instrument_key(session_values.values, instrument_tags)
+                    if session_values.complete
+                    else None
                 )
 
                 acquisitions = bidsio.acquisitions(bids_layout, **query_entities)
@@ -116,7 +119,13 @@ def validate(bids_layout: bids.BIDSLayout, **entities: dict[str, str | list]):
                         yield error
                         continue
                     lgr.debug("validating %s", acq.relpath)
-                    sidecar_data = schema.prepare_metadata(acq.metadata, bidsfile_constraints["instrument_tags"])
+                    try:
+                        sidecar_data = schema.prepare_metadata(acq.metadata, instrument_tags)
+                    except instrument.MissingTagError as missing:
+                        error = BIDSJSONError(f"{missing} in {acq.relpath}")
+                        error.add_note(acq.relpath)
+                        yield error
+                        continue
                     yield from add_path_note_to_error(validator, sidecar_data, acq.relpath)
     for acq in unmatched.values():
         if acq.has_sidecar:

@@ -33,9 +33,9 @@
 
 ## 4. Phase C — Session context and instrument errors (#6, #8, #16)
 
-- [ ] 4.1 Create `forbids/instrument.py` with instrument key and `session_context` returning context and conflicts (design D5); verify unit tests for shared, absent and conflicting tags
-- [ ] 4.2 Use the session context in validation and report inconsistent session instruments; verify the `instrument-grouping` session-context and two-scanner tests pass
-- [ ] 4.3 Replace the `"unknown"` placeholder: error on missing instrument tag in validation, warning and exemplar exclusion in init; verify missing-instrument-tag tests pass
+- [x] 4.1 Create `forbids/instrument.py` with the instrument key (numeric values, #16) and `resolve(fields, acquisitions)` returning single values, missing fields and ambiguous fields with their files (design D5); verify unit tests for single, absent, ambiguous and unreferenced fields
+- [x] 4.2 Use `forbids.instrument` for instrument keys in init and validation, removing the first-value session lookup's crash on numeric tags; verify the compound-rule test no longer fails on #16 and existing passing tests still pass
+- [x] 4.3 Replace the `"unknown"` placeholder: error on missing instrument tag in validation, warning and exemplar exclusion in init; verify missing-instrument-tag tests pass
 
 ## 5. Phase D — Optional rules, run counts and schema loading (#4, #5, #15)
 

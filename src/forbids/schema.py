@@ -7,13 +7,14 @@ from typing import Any
 
 import jsonschema
 
+from .instrument import INSTRUMENT_PROPERTY, instrument_key
+
 lgr = logging.getLogger(__name__)
 DEBUG = bool(os.environ.get("DEBUG", False))
 lgr.setLevel(logging.DEBUG if DEBUG else logging.INFO)
 
 FORBIDS_SCHEMA_FOLDER = ".forbids"
 JSON_SCHEMA_DIALECT = "https://json-schema.org/draft/2020-12/schema"
-INSTRUMENT_PROPERTY = "__instrument__"
 
 # entities that differentiate files from the same series
 # where it might be None for one of the files.
@@ -137,20 +138,13 @@ def acquisitions2seriesschema(
     return series_schema(variants)
 
 
-def get_instrument_key(
-    sidecar_data: dict[str, Any],
-    instrument_tags: list[str],
-):
-    # composes a instrument key from the metadata and tags list
-    return "-".join([sidecar_data.get(instr_tag, "unknown") for instr_tag in instrument_tags])
-
-
 def prepare_metadata(
     metadata: dict[str, Any],
     instrument_tags: list[str],
 ) -> dict[str, Any]:
     # prepares acquisition metadata for use with json_schema:
     # adds an aggregate tag of all schema-defined instrument tags
+    # raises instrument.MissingTagError if an instrument tag is absent
     prepared = dict(metadata)
-    prepared[INSTRUMENT_PROPERTY] = get_instrument_key(prepared, instrument_tags)
+    prepared[INSTRUMENT_PROPERTY] = instrument_key(prepared, instrument_tags)
     return prepared

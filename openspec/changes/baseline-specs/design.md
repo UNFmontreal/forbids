@@ -64,9 +64,11 @@ Data files are enumerated per datatype by excluding companion and sidecar extens
 - Consequences: init skips series without own sidecars (no schema); validation reports a missing own sidecar for a schematized series, reports unexpected acquisitions only when they have their own sidecar, and ignores other data files without schema.
 - *Alternative*: classify data files with the BIDS schema's raw file rules (`rules.files.raw`). More exact but substantially more code; can replace the extension list later without changing behavior covered by the specs.
 
-### D5. Session context as a pure function
+### D5. Session context resolved lazily, per rule
 
-`session_context(data_files_metadata, tags) -> (context, conflicts)` builds the tag→value map and reports conflicting values with their files. It lives in a module shared by validation and tests (`forbids/instrument.py`, with instrument key and grouping helpers), keeping `validation.py` an orchestrator.
+Acquisitions are validated per series against their own sidecar; no cross-acquisition consistency check exists. The session context is only needed to evaluate the `optional` rule of a series absent from a session, since no sidecar of that series exists. `forbids/instrument.py` provides the instrument key (tolerating numeric values, #16; explicit error on a missing tag instead of an `"unknown"` placeholder, #8) and `resolve(fields, acquisitions) -> (values, missing, ambiguous)`, collecting each referenced field's distinct values across the session's own sidecars. The rule evaluator (D6) calls it with the fields the rule names: one value → used; none → missing-tag error; several → ambiguous-value error naming files.
+
+- *Alternative*: a session-wide context requiring all instrument tags to agree. Rejected: acquisition-level tags legitimately differ within a session (e.g. `ReceiveCoilName` differs in 86/267 spine-generic sessions, head vs spine coil), which would produce false errors; only the fields a rule actually needs are compared.
 
 ### D6. Rule language: hand-written AST whitelist, no `eval`
 
@@ -108,6 +110,8 @@ Phases and their deviations: 0 tests; A plain JSON Schema and grouping (#10, #8 
 4. Phase Z: all `xfail` markers removed, integration test passes locally on spine-generic, `openspec validate --strict`, then archive (which creates the main specs).
 
 ## Open Questions
+
+- Derived `optional` rules (D7) must only reference fields that are single-valued within sessions; when a series is grouped by a tag that can vary within a session (e.g. `ReceiveCoilName`), the derived rule should omit that tag. To settle when implementing phase D.
 
 - Exact companion-extension list for D4 per modality (MRI is clear; refine when non-MRI configs are added).
 - Whether the integration test should assert specific outcomes on spine-generic or only "init succeeds and validate of an init subject passes".
