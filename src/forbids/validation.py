@@ -10,7 +10,7 @@ from typing import Any
 import bids
 from jsonschema.exceptions import SchemaError, ValidationError
 
-from . import bidsio, instrument, rules, schema
+from . import bidsio, instrument, rules, schema, tagconfig
 
 lgr = logging.getLogger(__name__)
 DEBUG = bool(os.environ.get("DEBUG", False))
@@ -178,11 +178,20 @@ def validate(bids_layout: bids.BIDSLayout, **entities: dict[str, str | list]):
                         yield error
                         continue
                     yield from add_path_note_to_error(series.validator, sidecar_data, acq.relpath)
+    unsupported = sorted({acq.entities["datatype"] for acq in unmatched.values()} - _supported(unmatched.values()))
+    for datatype in unsupported:
+        lgr.warning("not checking unsupported datatype %s (no tag configuration for its modality)", datatype)
     for acq in unmatched.values():
+        if acq.entities["datatype"] in unsupported:
+            continue
         if acq.has_sidecar:
             yield BIDSFileError(f"Unexpected acquisition {acq.relpath}")
         else:
             lgr.debug("ignoring %s: no acquisition sidecar and no series schema", acq.relpath)
+
+
+def _supported(acquisitions) -> set[str]:
+    return {acq.entities["datatype"] for acq in acquisitions if tagconfig.is_supported(acq.entities["datatype"])}
 
 
 def add_path_note_to_error(validator, sidecar_data, filepath):

@@ -7,33 +7,16 @@ import json
 import logging
 import os
 from collections import Counter
-from importlib.resources import files
 
 import bids
 from jsonschema.exceptions import ValidationError
 
-from . import bidsio, instrument, schema
+from . import bidsio, instrument, schema, tagconfig
 
-configs = {}
 lgr = logging.getLogger(__name__)
 
 DEBUG = bool(os.environ.get("DEBUG", False))
 lgr.setLevel(logging.DEBUG if DEBUG else logging.INFO)
-
-
-def get_config(datatype):
-    if datatype in ["anat", "func", "dwi", "swi", "fmap"]:
-        modality = "mri"
-    elif datatype in ["eeg", "meg"]:
-        modality = "meeg"
-    # TODO: add more datatype
-    else:
-        raise ValueError("unknown data type")
-    if modality not in configs:
-        cfg_pth = files("forbids").joinpath(f"config/{modality}_tags.json")
-        lgr.debug("loading config %s", cfg_pth)
-        configs[modality] = json.loads(cfg_pth.read_text())
-    return configs[modality]
 
 
 def initialize(
@@ -57,6 +40,10 @@ def initialize(
         session_acquisitions.setdefault((acq.entities["subject"], acq.entities.get("session")), []).append(acq)
 
     for datatype in bids_layout.get_datatype():
+        config = tagconfig.datatype_config(datatype)
+        if config is None:
+            lgr.warning("skipping unsupported datatype %s (no tag configuration for its modality)", datatype)
+            continue
         lgr.info("processing %s", datatype)
         # group acquisitions in series: should result in 1+ series per sequence
         # (eg. rec- acq- variants are distinct series)
@@ -77,6 +64,7 @@ def initialize(
                 series_entities,
                 series_acquisitions,
                 session_acquisitions,
+                config,
                 uniform_instruments=uniform_instruments,
                 version_specific=version_specific,
             )
@@ -94,6 +82,7 @@ def generate_series_model(
     series_entities: dict,
     series_acquisitions: list[bidsio.Acquisition],
     session_acquisitions: dict[tuple, list[bidsio.Acquisition]],
+    config: dict,
     uniform_instruments: bool = True,
     version_specific: bool = False,
 ) -> bool:
@@ -101,7 +90,6 @@ def generate_series_model(
     # attempts to group exemplar data by shared instrument tags going from coarser to finer grouping
     # if uniform_instruments is false, it also allows to group per unique instruments
 
-    config = get_config(series_entities.get("datatype"))
     grouping_tags = config["instrument"]["grouping_tags"].copy()
     if not uniform_instruments:
         # add instrument-uid based grouping as the last resort

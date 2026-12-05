@@ -162,7 +162,6 @@ def test_manually_documented_data(bids_builder):
     assert result.compliant, result.issues
 
 
-@pytest.mark.xfail(strict=True, reason="#1 unsupported datatypes reported as unexpected")
 def test_unsupported_datatype_ignored(bids_builder):
     data = series_data({("01", None): SIEMENS_PRISMA}, {("anat", "T1w"): T1W_PARAMS})
     data[bids_path("01", None, "eeg", "eeg", task="rest")] = {"SamplingFrequency": 512, "Manufacturer": "Biosemi"}

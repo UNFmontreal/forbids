@@ -144,7 +144,6 @@ def test_supported_datatype(bids_builder):
     assert datatypes == {"anat", "func", "dwi", "fmap"}
 
 
-@pytest.mark.xfail(strict=True, reason="#1 hard-coded datatypes (perf)")
 def test_new_bids_datatype(bids_builder):
     root = _single_vendor(bids_builder, {("perf", "asl"): dict(T1W_PARAMS, SeriesDescription="asl")})
     assert run_init(root).success
@@ -154,7 +153,6 @@ def test_new_bids_datatype(bids_builder):
 # --- Requirement: Unsupported datatype -------------------------------------------
 
 
-@pytest.mark.xfail(strict=True, reason="#1 unsupported datatype aborts init")
 def test_modality_without_configuration(bids_builder):
     data = series_data({("01", None): SIEMENS_PRISMA, ("02", None): SIEMENS_PRISMA}, {("anat", "T1w"): T1W_PARAMS})
     data[bids_path("01", None, "eeg", "eeg", task="rest")] = {"SamplingFrequency": 512, "Manufacturer": "Biosemi"}

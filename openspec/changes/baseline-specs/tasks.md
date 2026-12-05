@@ -48,9 +48,9 @@
 
 ## 6. Phase E — Datatypes from the BIDS schema (#1)
 
-- [ ] 6.1 Resolve datatype→modality from `bidsschematools` `rules.modalities` and load `config/<modality>_tags.json` (design D8); verify supported/new-datatype tests pass and `perf` is processed with the MRI config
-- [ ] 6.2 Warn and skip unsupported datatypes in init and validation; verify unsupported-datatype tests in `sidecar-constraints` and `session-validation` pass
-- [ ] 6.3 Raise an error naming the field for unsupported presets; verify the invalid-preset test passes
+- [x] 6.1 Resolve datatype→modality from `bidsschematools` `rules.modalities` and load `config/<modality>_tags.json` (design D8); verify supported/new-datatype tests pass and `perf` is processed with the MRI config
+- [x] 6.2 Warn and skip unsupported datatypes in init and validation; verify unsupported-datatype tests in `sidecar-constraints` and `session-validation` pass
+- [x] 6.3 Raise an error naming the field for unsupported presets; verify the invalid-preset test passes
 
 ## 7. Phase F — CLI (#9, #17, #18, #19)
 
