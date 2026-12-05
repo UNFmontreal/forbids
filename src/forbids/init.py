@@ -51,6 +51,11 @@ def initialize(
     factored = ("subject", "run") + (("session",) if uniform_sessions else ())
     successes = []
 
+    # acquisitions of each (subject, session), to know the instrument of sessions lacking a series
+    session_acquisitions = {}
+    for acq in bidsio.acquisitions(bids_layout):
+        session_acquisitions.setdefault((acq.entities["subject"], acq.entities.get("session")), []).append(acq)
+
     for datatype in bids_layout.get_datatype():
         lgr.info("processing %s", datatype)
         # group acquisitions in series: should result in 1+ series per sequence
@@ -71,6 +76,7 @@ def initialize(
                 bids_layout,
                 series_entities,
                 series_acquisitions,
+                session_acquisitions,
                 uniform_instruments=uniform_instruments,
                 version_specific=version_specific,
             )
@@ -87,6 +93,7 @@ def generate_series_model(
     bids_layout: bids.BIDSLayout,
     series_entities: dict,
     series_acquisitions: list[bidsio.Acquisition],
+    session_acquisitions: dict[tuple, list[bidsio.Acquisition]],
     uniform_instruments: bool = True,
     version_specific: bool = False,
 ) -> bool:
@@ -149,11 +156,10 @@ def generate_series_model(
             continue  # move on to next instrument grouping
 
         # one instrument grouping scheme worked!
+        sessions = _sessions(bids_layout, series_entities)
         runs = Counter((acq.entities["subject"], acq.entities.get("session")) for acq in series_acquisitions)
-        instruments_non_optional = {
-            instrument.instrument_key(acq.metadata, instrument_query_tags) for acq in grouped_exemplars
-        }
-        runs_per_session = [runs.get(subject_session, 0) for subject_session in _sessions(bids_layout, series_entities)]
+        present_runs = [runs[subject_session] for subject_session in sessions if runs[subject_session]]
+        optional = derive_optional(series_name, instrument_query_tags, sessions, runs, session_acquisitions)
 
         # generate paths and folder
         schema_path_abs = os.path.join(bids_layout.root, schema.FORBIDS_SCHEMA_FOLDER, series_name)
@@ -162,10 +168,9 @@ def generate_series_model(
         # add BIDS custom json structure
         json_schema["bids"] = {
             "instrument_tags": instrument_query_tags,
-            "optional": False,
-            "required_for_instruments": sorted(instruments_non_optional),
-            "min_runs": min(runs_per_session),
-            "max_runs": max(runs_per_session),
+            "optional": optional,
+            "min_runs": min(present_runs),
+            "max_runs": max(present_runs),
         }
         with open(schema_path_abs, "w") as fd:
             json.dump(json_schema, fd, indent=2)
@@ -185,3 +190,65 @@ def _sessions(bids_layout: bids.BIDSLayout, series_entities: dict) -> list[tuple
             if "session" not in series_entities or session == series_entities["session"]:
                 pairs.append((subject, session))
     return pairs
+
+
+def _rule_literal(value) -> str:
+    return repr(value) if isinstance(value, str) else str(value)
+
+
+def derive_optional(
+    series_name: str,
+    grouping_tags: list[str],
+    sessions: list[tuple],
+    runs: Counter,
+    session_acquisitions: dict[tuple, list[bidsio.Acquisition]],
+) -> bool | str:
+    # derive the `optional` rule of a series from its presence per instrument group:
+    # a group is required if all its sessions contain the series; the rule is true exactly for the other groups.
+    # only grouping tags with a single literal value in every session can be used in the rule.
+    resolutions = {s: instrument.resolve(grouping_tags, session_acquisitions.get(s, [])) for s in sessions}
+    rule_tags = []
+    for tag in grouping_tags:
+        if any(tag in r.ambiguous for r in resolutions.values()):
+            lgr.info("%s: %s varies within sessions, not used in the optional rule", series_name, tag)
+        elif any(type(r.values.get(tag, "")) not in (str, int, float) for r in resolutions.values()):
+            lgr.info("%s: %s values cannot be expressed in a rule, not used in the optional rule", series_name, tag)
+        else:
+            rule_tags.append(tag)
+
+    groups = {}  # instrument values -> [sessions with the series, sessions]
+    for subject_session, resolution in resolutions.items():
+        missing = [tag for tag in rule_tags if tag not in resolution.values]
+        if missing:
+            subject, session = subject_session
+            lgr.warning(
+                "%s: instrument of sub-%s%s unknown (missing %s), session ignored for the optional rule",
+                series_name,
+                subject,
+                f" ses-{session}" if session else "",
+                ", ".join(missing),
+            )
+            continue
+        stats = groups.setdefault(tuple(resolution.values[tag] for tag in rule_tags), [0, 0])
+        stats[0] += runs[subject_session] > 0
+        stats[1] += 1
+
+    def label(values):
+        return ", ".join(f"{tag}={value}" for tag, value in zip(rule_tags, values)) or "any instrument"
+
+    not_required = []
+    for values, (present, total) in sorted(groups.items(), key=lambda item: str(item[0])):
+        if present < total:
+            not_required.append(values)
+            if present:
+                lgr.warning("%s present in %d/%d sessions acquired with %s", series_name, present, total, label(values))
+    if not not_required:
+        return False
+    if len(not_required) == len(groups):
+        return True
+    terms = [
+        " and ".join(f"{tag} == {_rule_literal(v)}" for tag, v in zip(rule_tags, values)) for values in not_required
+    ]
+    if len(terms) > 1:
+        terms = [f"({term})" if " and " in term else term for term in terms]
+    return " or ".join(terms)

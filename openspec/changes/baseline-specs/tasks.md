@@ -39,12 +39,12 @@
 
 ## 5. Phase D — Optional rules, run counts and schema loading (#4, #5, #15)
 
-- [ ] 5.1 Implement the rule parser/whitelist and evaluator (design D6) with errors for invalid syntax, disallowed nodes and missing tags; verify `protocol-schema` grammar, sandboxing and missing-tag tests pass
-- [ ] 5.2 Compile all rules when loading the protocol schema and fail before validation on an invalid rule; verify the rules-validated-at-load-time test passes
-- [ ] 5.3 Replace `optional` + `required_for_instruments` presence logic in validation with rule evaluation against the session context; verify `session-validation` presence tests pass
-- [ ] 5.4 Derive the `optional` rule in init from per-group presence with partial-presence warnings (design D7); verify `protocol-init` derived-optional and partial-presence tests pass
-- [ ] 5.5 Compute `min_runs`/`max_runs` over sessions where the series is present and skip run-count checks for absent series; verify run-count tests in `protocol-init` and `session-validation` pass
-- [ ] 5.6 Document the `optional` rule language with examples in README; verify each documented example parses and evaluates as described via a doc-example test
+- [x] 5.1 Implement the rule parser/whitelist and evaluator (design D6) with errors for invalid syntax, disallowed nodes and missing tags; verify `protocol-schema` grammar, sandboxing and missing-tag tests pass
+- [x] 5.2 Compile all rules when loading the protocol schema and fail before validation on an invalid rule; verify the rules-validated-at-load-time test passes
+- [x] 5.3 Replace `optional` + `required_for_instruments` presence logic in validation with rule evaluation against the session context; verify `session-validation` presence tests pass
+- [x] 5.4 Derive the `optional` rule in init from per-group presence with partial-presence warnings (design D7); verify `protocol-init` derived-optional and partial-presence tests pass
+- [x] 5.5 Compute `min_runs`/`max_runs` over sessions where the series is present and skip run-count checks for absent series; verify run-count tests in `protocol-init` and `session-validation` pass
+- [x] 5.6 Document the `optional` rule language with examples in README; verify each documented example parses and evaluates as described via a doc-example test
 
 ## 6. Phase E — Datatypes from the BIDS schema (#1)
 

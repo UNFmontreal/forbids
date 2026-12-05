@@ -81,6 +81,9 @@ Rules are parsed with `ast.parse(mode="eval")`, then walked against a whitelist 
 
 After the grouping for a series is selected (unchanged coarse-to-fine algorithm), init counts presence per instrument group over sessions whose session context falls in that group, then emits `false`, `true`, or an `or` of per-group conjunctions (`(Tag1 == 'v1' and Tag2 == 'v2') or ...`) for non-required groups; partial presence logs a warning with the ratio. `min_runs`/`max_runs` are computed over sessions where the series is present.
 
+- Derived rules only use grouping tags with a single literal value in every session; a tag that varies within a session (e.g. `ReceiveCoilName`, head and spine coils) is omitted from the rule (logged), though it may still separate schema variants. A session whose instrument cannot be determined is ignored for the rule, with a warning.
+- `required_for_instruments` is no longer written nor read; the `optional` rule replaces it.
+
 ### D8. Datatypes from `bidsschematools`
 
 `datatype → modality` is read from `schema.rules.modalities`; the tag config is `config/<modality>_tags.json`. Supported = config file exists. This replaces the hard-coded list and the non-existent `meeg` config; `swi` disappears (not a BIDS datatype) and `perf` becomes supported under MRI.
@@ -111,7 +114,4 @@ Phases and their deviations: 0 tests; A plain JSON Schema and grouping (#10, #8 
 
 ## Open Questions
 
-- Derived `optional` rules (D7) must only reference fields that are single-valued within sessions; when a series is grouped by a tag that can vary within a session (e.g. `ReceiveCoilName`), the derived rule should omit that tag. To settle when implementing phase D.
-
 - Exact companion-extension list for D4 per modality (MRI is clear; refine when non-MRI configs are added).
-- Whether the integration test should assert specific outcomes on spine-generic or only "init succeeds and validate of an init subject passes".

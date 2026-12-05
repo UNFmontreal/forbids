@@ -6,6 +6,7 @@ from pathlib import Path
 
 import jsonschema
 
+from forbids.rules import compile_rule
 from forbids.schema import get_validator
 
 README = Path(__file__).resolve().parents[1] / "README.md"
@@ -32,3 +33,26 @@ def test_readme_series_schema_example():
 
     unknown = list(validator.iter_errors(dict(siemens, __instrument__="Philips")))
     assert [list(e.absolute_path) for e in unknown] == [["__instrument__"]]
+
+
+class _Acq:
+    def __init__(self, metadata):
+        self.relpath = "sub-01/anat/sub-01_T1w.nii.gz"
+        self.metadata = metadata
+
+
+def test_readme_rule_examples():
+    text = README.read_text()
+    table = text.split("<!-- README rules: validated by tests/test_readme.py -->", 1)[1]
+    rows = re.findall(r"^\| `(.+?)` \| (may be absent|required) \| (may be absent|required) \|$", table, re.M)
+    assert len(rows) == 4
+    sessions = (
+        [_Acq({"Manufacturer": "GE", "MagneticFieldStrength": 1.5})],
+        [_Acq({"Manufacturer": "Siemens", "MagneticFieldStrength": 3})],
+    )
+    for rule_text, *expected in rows:
+        rule = compile_rule(rule_text)
+        for session, outcome in zip(sessions, expected):
+            assert rule.evaluate(session) is (outcome == "may be absent"), (rule_text, outcome)
+    schema = _readme_schema_example()
+    compile_rule(schema["bids"]["optional"])

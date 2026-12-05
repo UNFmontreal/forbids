@@ -52,7 +52,6 @@ def test_unconstrained_field(bids_builder):
     assert result.compliant, result
 
 
-@pytest.mark.xfail(strict=True, reason="#15 schema load error does not name the file")
 def test_invalid_schema_file(bids_builder):
     data = series_data(
         {("01", None): SIEMENS_PRISMA}, {("anat", "T1w"): T1W_PARAMS, ("func", "task-rest_bold"): BOLD_PARAMS}
@@ -171,19 +170,16 @@ def _missing_bold(root, instrument, optional, tags=("Manufacturer",)):
     return run_validate(root, "01")
 
 
-@pytest.mark.xfail(strict=True, reason="#4 run counts checked for absent optional series")
 def test_always_optional(tmp_path):
     assert _missing_bold(tmp_path / "ds", SIEMENS_PRISMA, True).compliant
 
 
-@pytest.mark.xfail(strict=True, reason="#5 missing series passes when instrument not in required_for_instruments")
 def test_always_required(tmp_path):
     result = _missing_bold(tmp_path / "ds", SIEMENS_PRISMA, False)
     assert [i.kind for i in result.issues] == ["missing"]
     assert "task-rest_bold" in result.issues[0].file
 
 
-@pytest.mark.xfail(strict=True, reason="#5 optional rules not evaluated")
 def test_conditional_optional(tmp_path):
     result = _missing_bold(tmp_path / "ds", SIEMENS_PRISMA, "Manufacturer == 'GE'")
     assert [i.kind for i in result.issues] == ["missing"]
@@ -192,10 +188,6 @@ def test_conditional_optional(tmp_path):
 # --- Requirement: Rule expression grammar -----------------------------------------
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="#5 optional rules not evaluated; #4 run counts on absent series",
-)
 def test_compound_rule(tmp_path):
     rule = "Manufacturer in ['GE', 'Philips'] and MagneticFieldStrength < 3"
     tags = ("Manufacturer", "MagneticFieldStrength")
@@ -204,7 +196,6 @@ def test_compound_rule(tmp_path):
     assert [i.kind for i in _missing_bold(tmp_path / "b", GE_PREMIER, rule, tags).issues] == ["missing"]
 
 
-@pytest.mark.xfail(strict=True, reason="#5 optional rules not evaluated")
 def test_grouped_alternatives(tmp_path):
     rule = "(Manufacturer == 'GE') or (Manufacturer == 'Philips' and ManufacturersModelName == 'Ingenia')"
     assert [i.kind for i in _missing_bold(tmp_path / "ds", PHILIPS_ACHIEVA, rule).issues] == ["missing"]
@@ -213,7 +204,6 @@ def test_grouped_alternatives(tmp_path):
 # --- Requirement: Rule expressions are sandboxed ----------------------------------
 
 
-@pytest.mark.xfail(strict=True, reason="#5 optional rules not parsed (invalid rule not rejected)")
 def test_function_call_rejected(tmp_path):
     marker = tmp_path / "pwned"
     rule = f"__import__('pathlib').Path({str(marker)!r}).touch()"
@@ -225,7 +215,6 @@ def test_function_call_rejected(tmp_path):
 # --- Requirement: Rules validated at load time ------------------------------------
 
 
-@pytest.mark.xfail(strict=True, reason="#5 optional rules not parsed at load time")
 def test_syntax_error_in_rule(tmp_path):
     result = _missing_bold(tmp_path / "ds", SIEMENS_PRISMA, "Manufacturer = 'GE'")
     assert result.load_error is not None
@@ -237,7 +226,6 @@ def test_syntax_error_in_rule(tmp_path):
 # --- Requirement: Missing tag in rule evaluation -----------------------------------
 
 
-@pytest.mark.xfail(strict=True, reason="#5 optional rules not evaluated")
 def test_tag_missing_from_context(tmp_path):
     assert "StationName" not in SIEMENS_PRISMA
     result = _missing_bold(tmp_path / "ds", SIEMENS_PRISMA, "StationName == 'MRC35049'")

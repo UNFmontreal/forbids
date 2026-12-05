@@ -71,14 +71,12 @@ def _missing_dwi(root, instrument, optional, tags=("Manufacturer",)):
     return run_validate(root, "01")
 
 
-@pytest.mark.xfail(strict=True, reason="#5 missing series passes silently")
 def test_required_series_missing(tmp_path):
     result = _missing_dwi(tmp_path / "ds", SIEMENS_PRISMA, False)
     assert [i.kind for i in result.issues] == ["missing"]
     assert "sub-01" in result.issues[0].file and "dwi" in result.issues[0].file
 
 
-@pytest.mark.xfail(strict=True, reason="#5 optional rules not evaluated; #4 run counts on absent series")
 def test_conditionally_optional_series_missing(tmp_path):
     result = _missing_dwi(tmp_path / "ds", GE_PREMIER, "Manufacturer == 'GE'")
     assert result.compliant, result.issues
@@ -86,7 +84,6 @@ def test_conditionally_optional_series_missing(tmp_path):
     assert any("not present" in m or "absent" in m for m in infos)
 
 
-@pytest.mark.xfail(strict=True, reason="#5 optional rules not evaluated")
 def test_optional_rule_cannot_be_evaluated(tmp_path):
     no_coil = {k: v for k, v in SIEMENS_PRISMA.items() if k != "ReceiveCoilName"}
     result = _missing_dwi(tmp_path / "ds", no_coil, "ReceiveCoilName == 'HeadNeck_64'")
@@ -109,7 +106,6 @@ def test_too_many_runs(bids_builder):
     assert "at most 2" in result.issues[0].message and "found 3" in result.issues[0].message
 
 
-@pytest.mark.xfail(strict=True, reason="#4 run counts checked for absent optional series")
 def test_absent_series_not_counted(tmp_path):
     result = _missing_dwi(tmp_path / "ds", SIEMENS_PRISMA, True)
     assert result.of_kind("runs") == []
@@ -195,7 +191,6 @@ def test_missing_events_file(bids_builder):
 # --- Requirement: Complete error reporting ---------------------------------------------
 
 
-@pytest.mark.xfail(strict=True, reason="#5 missing series passes silently")
 def test_multiple_errors(tmp_path):
     root = tmp_path / "ds"
     series = {

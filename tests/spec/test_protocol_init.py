@@ -106,7 +106,6 @@ def test_required_everywhere(bids_builder):
     assert read_series_schema(root, T1W_SCHEMA)["bids"]["optional"] is False
 
 
-@pytest.mark.xfail(strict=True, reason="#4 optional never derived; #5 rules")
 def test_never_acquired_on_one_vendor(bids_builder):
     vendors = {
         ("01", None): SIEMENS_PRISMA,
@@ -127,7 +126,6 @@ def test_never_acquired_on_one_vendor(bids_builder):
     assert [i.kind for i in run_validate(root, "01").issues] == ["missing"]
 
 
-@pytest.mark.xfail(strict=True, reason="#4 optional never derived")
 def test_optional_everywhere(bids_builder):
     vendors = {
         ("01", None): SIEMENS_PRISMA,
@@ -145,7 +143,6 @@ def test_optional_everywhere(bids_builder):
 # --- Requirement: Partial presence warning ------------------------------------------
 
 
-@pytest.mark.xfail(strict=True, reason="#4 optional never derived, no warning")
 def test_missing_in_some_sessions(bids_builder):
     subjects = {(s, None): SIEMENS_PRISMA for s in ("01", "02", "03")}
     series = {("anat", "T1w"): T1W_PARAMS, ("func", "task-rest_bold"): BOLD_PARAMS}
@@ -161,7 +158,6 @@ def test_missing_in_some_sessions(bids_builder):
 # --- Requirement: Derived run counts -------------------------------------------------
 
 
-@pytest.mark.xfail(strict=True, reason="#4 min_runs counts absent sessions")
 def test_run_counts_ignore_absent_sessions(bids_builder):
     subjects = {(s, None): SIEMENS_PRISMA for s in ("01", "02", "03")}
     series = {("anat", "T1w"): T1W_PARAMS, ("func", "task-rest_bold"): BOLD_PARAMS}

@@ -192,6 +192,8 @@ def _normalize(error) -> Issue:
     notes = getattr(error, "__notes__", None) or []
     file = notes[0] if notes else None
     message = error.message
+    if isinstance(error, getattr(validation, "RuleIssueError", ())):
+        return Issue("rule", file, None, message)
     if isinstance(error, getattr(validation, "MissingSidecarError", ())):
         return Issue("sidecar", file, None, message)
     if isinstance(error, validation.BIDSFileError):

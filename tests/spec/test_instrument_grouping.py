@@ -115,7 +115,6 @@ def _session_with_missing_dwi(root, instruments_by_series, rule, tags=("Manufact
     return run_validate(root, "01")
 
 
-@pytest.mark.xfail(strict=True, reason="#5 optional rules not evaluated; #4 run counts on absent series")
 def test_context_from_multiple_files(tmp_path):
     series = {("anat", "T1w"): (T1W_PARAMS, SIEMENS_PRISMA), ("func", "task-rest_bold"): (BOLD_PARAMS, SIEMENS_PRISMA)}
     matching = "Manufacturer == 'Siemens' and ManufacturersModelName == 'Prisma'"
@@ -124,7 +123,6 @@ def test_context_from_multiple_files(tmp_path):
     assert [i.kind for i in _session_with_missing_dwi(tmp_path / "b", series, other).issues] == ["missing"]
 
 
-@pytest.mark.xfail(strict=True, reason="#5 optional rules not evaluated; #4 run counts on absent series")
 def test_tag_absent_from_all_files(tmp_path):
     assert "StationName" not in SIEMENS_PRISMA
     series = {("anat", "T1w"): (T1W_PARAMS, SIEMENS_PRISMA), ("func", "task-rest_bold"): (BOLD_PARAMS, SIEMENS_PRISMA)}
@@ -133,7 +131,6 @@ def test_tag_absent_from_all_files(tmp_path):
     assert "StationName" in result.issues[0].message
 
 
-@pytest.mark.xfail(strict=True, reason="#5 optional rules not evaluated; #4 run counts on absent series")
 def test_unreferenced_fields_may_differ(tmp_path):
     spine_coil = dict(SIEMENS_PRISMA, ReceiveCoilName="Spine_32")
     series = {("anat", "T1w"): (T1W_PARAMS, SIEMENS_PRISMA), ("func", "task-rest_bold"): (BOLD_PARAMS, spine_coil)}
@@ -144,7 +141,6 @@ def test_unreferenced_fields_may_differ(tmp_path):
 # --- Requirement: Ambiguous rule value ---------------------------------------------------
 
 
-@pytest.mark.xfail(strict=True, reason="#5 optional rules not evaluated (ambiguous rule value)")
 def test_two_scanners_in_one_session(tmp_path):
     series = {("anat", "T1w"): (T1W_PARAMS, SIEMENS_PRISMA), ("func", "task-rest_bold"): (BOLD_PARAMS, SIEMENS_SKYRA)}
     result = _session_with_missing_dwi(tmp_path / "ds", series, "ManufacturersModelName == 'Prisma'")
