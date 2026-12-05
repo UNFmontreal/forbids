@@ -15,7 +15,6 @@ from helpers import BOLD_SCHEMA, T1W_SCHEMA, write_protocol
 # --- Requirement: Schema folder layout -------------------------------------------
 
 
-@pytest.mark.xfail(strict=True, reason="#11 init crash")
 def test_session_factored_series(bids_builder):
     root = bids_builder(
         series_data({("01", "1"): SIEMENS_PRISMA, ("02", "1"): SIEMENS_PRISMA}, {("anat", "T1w"): T1W_PARAMS})
@@ -24,7 +23,7 @@ def test_session_factored_series(bids_builder):
     assert schema_files(root) == [T1W_SCHEMA]
 
 
-@pytest.mark.xfail(strict=True, reason="#11 init crash; #12 session-specific init crash")
+@pytest.mark.xfail(strict=True, reason="#12 session-specific init crash")
 def test_session_specific_series(bids_builder):
     root = bids_builder(
         series_data({("01", "1"): SIEMENS_PRISMA, ("02", "1"): SIEMENS_PRISMA}, {("anat", "T1w"): T1W_PARAMS})
@@ -36,10 +35,9 @@ def test_session_specific_series(bids_builder):
 # --- Requirement: Series schema is a JSON Schema ----------------------------------
 
 
-@pytest.mark.xfail(strict=True, reason="#11 init crash; #10 OpenAPI discriminator keyword")
 def test_standard_tooling(bids_builder):
     root = bids_builder(
-        series_data({("01", None): SIEMENS_PRISMA, ("02", None): SIEMENS_PRISMA}, {("anat", "T1w"): T1W_PARAMS})
+        series_data({("01", None): SIEMENS_PRISMA, ("02", None): GE_PREMIER}, {("anat", "T1w"): T1W_PARAMS})
     )
     assert run_init(root).success
     schema = read_series_schema(root, T1W_SCHEMA)
@@ -72,7 +70,6 @@ def test_invalid_schema_file(bids_builder):
 # --- Requirement: Instrument variants ----------------------------------------------
 
 
-@pytest.mark.xfail(strict=True, reason="#11 init crash; #13 multi-vendor grouping; #10 schema format")
 def test_multi_vendor_series(bids_builder):
     root = bids_builder(
         series_data({("01", None): SIEMENS_PRISMA, ("02", None): GE_PREMIER}, {("anat", "T1w"): T1W_PARAMS})
@@ -133,7 +130,6 @@ def test_nested_deviation():
 # --- Requirement: Field names preserved -------------------------------------------
 
 
-@pytest.mark.xfail(strict=True, reason="#11 init crash; #8 keyword fields renamed")
 def test_field_named_like_a_programming_keyword(bids_builder):
     params = dict(T1W_PARAMS, **{"global": {"const": {"Rows": 256}}})
     root = bids_builder(
@@ -147,7 +143,6 @@ def test_field_named_like_a_programming_keyword(bids_builder):
 # --- Requirement: BIDS block -------------------------------------------------------
 
 
-@pytest.mark.xfail(strict=True, reason="#11 init crash")
 def test_complete_bids_block(bids_builder):
     root = bids_builder(
         series_data({("01", None): SIEMENS_PRISMA, ("02", None): SIEMENS_PRISMA}, {("anat", "T1w"): T1W_PARAMS})

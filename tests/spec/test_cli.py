@@ -21,7 +21,6 @@ def _no_crash(proc):
 # --- Requirement: Init command ----------------------------------------------------------
 
 
-@pytest.mark.xfail(strict=True, reason="#11 init crash")
 def test_successful_init(bids_builder):
     root = bids_builder(series_data(TWO_PRISMA, {("anat", "T1w"): T1W_PARAMS}))
     proc = run_cli("init", str(root))
@@ -30,7 +29,6 @@ def test_successful_init(bids_builder):
     assert schema_files(root) == [T1W_SCHEMA]
 
 
-@pytest.mark.xfail(strict=True, reason="#11 init crash")
 def test_init_with_unmodeled_series(bids_builder):
     data = series_data(TWO_PRISMA, {("anat", "T1w"): T1W_PARAMS})
     data.update(series_data({("01", None): SIEMENS_PRISMA}, {("func", "task-rest_bold"): BOLD_PARAMS}))
@@ -47,7 +45,7 @@ def test_init_with_unmodeled_series(bids_builder):
 # --- Requirement: Init options ------------------------------------------------------------
 
 
-@pytest.mark.xfail(strict=True, reason="#11 init crash; #2 --session-specific not propagated; #12")
+@pytest.mark.xfail(strict=True, reason="#2 --session-specific not propagated; #12")
 def test_session_specific_init(bids_builder):
     sessions = {(s, ses): SIEMENS_PRISMA for s in ("01", "02") for ses in ("1", "2")}
     root = bids_builder(series_data(sessions, {("anat", "T1w"): T1W_PARAMS}))
@@ -60,7 +58,6 @@ def test_session_specific_init(bids_builder):
     ]
 
 
-@pytest.mark.xfail(strict=True, reason="#11 init crash")
 def test_default_init_factors_sessions(bids_builder):
     sessions = {(s, ses): SIEMENS_PRISMA for s in ("01", "02") for ses in ("1", "2")}
     root = bids_builder(series_data(sessions, {("anat", "T1w"): T1W_PARAMS}))

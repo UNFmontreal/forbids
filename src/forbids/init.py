@@ -10,7 +10,6 @@ from collections import OrderedDict
 from importlib.resources import files
 
 import bids
-from apischema.json_schema import deserialization_schema
 from jsonschema.exceptions import ValidationError
 
 from . import schema
@@ -31,11 +30,9 @@ def get_config(datatype):
     else:
         raise ValueError("unknown data type")
     if modality not in configs:
-        with files("forbids").joinpath(f"config/{modality}_tags.json") as cfg_pth:
-            lgr.debug("loading config %s", cfg_pth)
-            with open(cfg_pth) as cfg_fd:
-                configs[modality] = json.load(cfg_fd)
-        configs[modality]["properties"]["__instrument__"] = "="
+        cfg_pth = files("forbids").joinpath(f"config/{modality}_tags.json")
+        lgr.debug("loading config %s", cfg_pth)
+        configs[modality] = json.loads(cfg_pth.read_text())
     return configs[modality]
 
 
@@ -113,15 +110,17 @@ def generate_series_model(
         if hasattr(bids_layout, getter):
             instrument_groups[tag] = getattr(bids_layout, getter)(**series_entities)
 
+    non_null_entities = {k: v for k, v in series_entities.items() if not isinstance(v, bids.layout.Query)}
+    series_name = bids_layout.build_path(dict(non_null_entities, subject="ref"), absolute_paths=False)
+    series_sidecars = bids_layout.get(**series_entities)
+
     instrument_query_tags = []
     # try grouping from more global to finer, (eg. first manufacturer, then scanner, then scanner+coil, ...)
-    for instrument_tag, _ in instrument_groups.items():
+    # and keep the first grouping for which each group is consistent with its exemplar
+    for instrument_tag in instrument_groups:
         # cumulate instrument tags for query
         instrument_query_tags.append(instrument_tag)
 
-        non_null_entities = {k: v for k, v in series_entities.items() if not isinstance(v, bids.layout.Query)}
-        series_sidecars = bids_layout.get(**series_entities)
-        series_subjects = bids_layout.get_subjects(**series_entities)
         sidecars_by_instrument_group = {}
         # groups sidecars by instrument tags
         for sc in series_sidecars:
@@ -129,27 +128,16 @@ def generate_series_model(
             instr_grp = tuple(
                 (instr_tag, sidecar_data.get(instr_tag, "unknown")) for instr_tag in instrument_query_tags
             )
-            sidecars_by_instrument_group[instr_grp] = sidecars_by_instrument_group.get(instr_grp, []) + [sc]
-
-        instrument_grouped_subjects = bids_layout.get_subjects(**dict(instr_grp))
-        # if that grouping gets more subject we need to be more specific
-        if set(series_subjects) != set(instrument_grouped_subjects):
-            continue
+            sidecars_by_instrument_group.setdefault(instr_grp, []).append(sc)
 
         try:
             # attempt to generate the schema
-            sidecar_schema = schema.sidecars2unionschema(
-                sidecars_by_instrument_group,
-                bids_layout=bids_layout,
-                config_props=config["properties"],
-                series_entities=non_null_entities,
-                factor_entities=("subject", "run") + ("session",) if uniform_sessions else tuple(),
-            )
+            json_schema = schema.sidecars2seriesschema(sidecars_by_instrument_group, config_props=config["properties"])
         except ValidationError as error:
-            lgr.warning("failed to group with %s", str(instrument_query_tags))
+            lgr.warning("failed to group %s with %s", series_name, str(instrument_query_tags))
             lgr.warning(
                 "%s %s : %s found %s",
-                error.__class__.__name__,
+                (error.__notes__ or [""])[0] if hasattr(error, "__notes__") else "",
                 ".".join([str(e) for e in error.absolute_path]),
                 error.message,
                 error.instance if "required" not in error.message else "",
@@ -169,27 +157,22 @@ def generate_series_model(
                         schema.get_instrument_key(session_series[0].get_dict(), instrument_query_tags)
                     )
         # generate paths and folder
-        non_null_entities["subject"] = "ref"
-        schema_path = bids_layout.build_path(non_null_entities, absolute_paths=False)
-        schema_path_abs = os.path.join(bids_layout.root, schema.FORBIDS_SCHEMA_FOLDER, schema_path)
+        schema_path_abs = os.path.join(bids_layout.root, schema.FORBIDS_SCHEMA_FOLDER, series_name)
         os.makedirs(os.path.dirname(schema_path_abs), exist_ok=True)
 
-        # serialize dataclass to json-schema, TODO: better handle serialization errors
-        json_schema = deserialization_schema(sidecar_schema, additional_properties=True)
         # add BIDS custom json structure
-        # TODO: set run number reqs semi-automatically, add tags based on exemplar data
         json_schema["bids"] = {
             "instrument_tags": instrument_query_tags,
             "optional": False,
-            "required_for_instruments": list(instruments_non_optional),
+            "required_for_instruments": sorted(instruments_non_optional),
             "min_runs": min(runs_per_session),
             "max_runs": max(runs_per_session),
         }
-        with open(schema_path_abs, "wt") as fd:
+        with open(schema_path_abs, "w") as fd:
             json.dump(json_schema, fd, indent=2)
 
         lgr.info("Successfully generated schema with grouping %s", str(instrument_query_tags))
         return True
-    else:
-        lgr.error("failed to generate a schema for %s", str(series_entities))
-        return False
+
+    lgr.error("failed to generate a schema for %s", series_name)
+    return False

@@ -11,7 +11,6 @@ from helpers import BOLD_SCHEMA, DWI_SCHEMA, T1W_SCHEMA, write_protocol
 # --- Requirement: Coarse-to-fine grouping ------------------------------------------
 
 
-@pytest.mark.xfail(strict=True, reason="#11 init crash; #13 multi-instrument grouping")
 def test_single_vendor_protocol(bids_builder):
     root = bids_builder(
         series_data(
@@ -23,7 +22,6 @@ def test_single_vendor_protocol(bids_builder):
     assert read_series_schema(root, T1W_SCHEMA)["bids"]["instrument_tags"] == ["Manufacturer"]
 
 
-@pytest.mark.xfail(strict=True, reason="#11 init crash; #13 multi-instrument grouping")
 def test_model_specific_parameters(bids_builder):
     data = series_data({("01", None): SIEMENS_PRISMA, ("02", None): SIEMENS_PRISMA}, {("anat", "T1w"): T1W_PARAMS})
     data.update(series_data({("03", None): SIEMENS_SKYRA}, {("anat", "T1w"): dict(T1W_PARAMS, EchoTime=0.0025)}))
@@ -33,7 +31,6 @@ def test_model_specific_parameters(bids_builder):
     assert tags == ["Manufacturer", "ManufacturersModelName"]
 
 
-@pytest.mark.xfail(strict=True, reason="#11 init crash")
 def test_no_grouping_works(bids_builder):
     data = series_data({("01", None): SIEMENS_PRISMA}, {("anat", "T1w"): T1W_PARAMS})
     data.update(series_data({("02", None): SIEMENS_PRISMA}, {("anat", "T1w"): dict(T1W_PARAMS, FlipAngle=8)}))
@@ -49,7 +46,6 @@ def test_no_grouping_works(bids_builder):
 # --- Requirement: Optional finer grouping levels -----------------------------------
 
 
-@pytest.mark.xfail(strict=True, reason="#11 init crash")
 def test_default_grouping_excludes_serial_number(bids_builder):
     other_unit = dict(SIEMENS_PRISMA, DeviceSerialNumber="99999")
     data = series_data({("01", None): SIEMENS_PRISMA}, {("anat", "T1w"): T1W_PARAMS})
@@ -60,7 +56,6 @@ def test_default_grouping_excludes_serial_number(bids_builder):
         assert "DeviceSerialNumber" not in read_series_schema(root, relpath)["bids"]["instrument_tags"]
 
 
-@pytest.mark.xfail(strict=True, reason="#11 init crash; #13 multi-instrument grouping")
 def test_version_specific_grouping(bids_builder):
     upgraded = dict(SIEMENS_PRISMA, SoftwareVersions="XA50")
     data = series_data({("01", None): SIEMENS_PRISMA, ("02", None): SIEMENS_PRISMA}, {("anat", "T1w"): T1W_PARAMS})
@@ -73,7 +68,6 @@ def test_version_specific_grouping(bids_builder):
 # --- Requirement: Instrument key ---------------------------------------------------
 
 
-@pytest.mark.xfail(strict=True, reason="#11 init crash; #13 multi-instrument grouping; #10 schema format")
 def test_key_composition(bids_builder):
     data = series_data({("01", None): SIEMENS_PRISMA}, {("anat", "T1w"): T1W_PARAMS})
     data.update(series_data({("02", None): SIEMENS_SKYRA}, {("anat", "T1w"): dict(T1W_PARAMS, EchoTime=0.0025)}))

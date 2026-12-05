@@ -34,7 +34,6 @@ def _constrained_fields(root, relpath):
 # --- Requirement: Per-modality tag configuration --------------------------------
 
 
-@pytest.mark.xfail(strict=True, reason="#11 init crash; #10 schema format")
 def test_mri_configuration(bids_builder):
     root = _single_vendor(bids_builder, {("anat", "T1w"): T1W_PARAMS})
     assert run_init(root).success
@@ -45,14 +44,12 @@ def test_mri_configuration(bids_builder):
 # --- Requirement: Constrained fields only ---------------------------------------
 
 
-@pytest.mark.xfail(strict=True, reason="#11 init crash; #10 schema format")
 def test_unlisted_field(bids_builder):
     root = _single_vendor(bids_builder, {("anat", "T1w"): dict(T1W_PARAMS, AcquisitionTime="10:00:00")})
     assert run_init(root).success
     assert "AcquisitionTime" not in _constrained_fields(root, "sub-ref/anat/sub-ref_T1w.json")
 
 
-@pytest.mark.xfail(strict=True, reason="#11 init crash; #10 schema format")
 def test_listed_field_absent_from_exemplar(bids_builder):
     assert "InversionTime" not in BOLD_PARAMS
     root = _single_vendor(bids_builder, {("func", "task-rest_bold"): BOLD_PARAMS})
@@ -113,7 +110,6 @@ def test_pattern_mismatch():
 # --- Requirement: Nested field constraints ---------------------------------------
 
 
-@pytest.mark.xfail(strict=True, reason="#8 keyword fields renamed with '__' suffix")
 def test_nested_constant():
     config = {"global": {"const": {"Rows": "="}}}
     schema = variant_schema({"global": {"const": {"Rows": 256}}}, config)
@@ -123,7 +119,6 @@ def test_nested_constant():
 # --- Requirement: Invalid preset --------------------------------------------------
 
 
-@pytest.mark.xfail(strict=True, reason="#14 invalid-preset error does not name the preset")
 def test_unknown_preset():
     with pytest.raises(Exception) as excinfo:
         variant_schema({"EchoTime": 0.03}, {"EchoTime": ">"})
@@ -134,7 +129,6 @@ def test_unknown_preset():
 # --- Requirement: Datatypes from the BIDS specification --------------------------
 
 
-@pytest.mark.xfail(strict=True, reason="#11 init crash")
 def test_supported_datatype(bids_builder):
     root = _single_vendor(
         bids_builder,
@@ -150,7 +144,7 @@ def test_supported_datatype(bids_builder):
     assert datatypes == {"anat", "func", "dwi", "fmap"}
 
 
-@pytest.mark.xfail(strict=True, reason="#11 init crash; #1 hard-coded datatypes (perf)")
+@pytest.mark.xfail(strict=True, reason="#1 hard-coded datatypes (perf)")
 def test_new_bids_datatype(bids_builder):
     root = _single_vendor(bids_builder, {("perf", "asl"): dict(T1W_PARAMS, SeriesDescription="asl")})
     assert run_init(root).success
@@ -160,7 +154,7 @@ def test_new_bids_datatype(bids_builder):
 # --- Requirement: Unsupported datatype -------------------------------------------
 
 
-@pytest.mark.xfail(strict=True, reason="#11 init crash; #1 unsupported datatype aborts init")
+@pytest.mark.xfail(strict=True, reason="#1 unsupported datatype aborts init")
 def test_modality_without_configuration(bids_builder):
     data = series_data({("01", None): SIEMENS_PRISMA, ("02", None): SIEMENS_PRISMA}, {("anat", "T1w"): T1W_PARAMS})
     data[bids_path("01", None, "eeg", "eeg", task="rest")] = {"SamplingFrequency": 512, "Manufacturer": "Biosemi"}

@@ -163,14 +163,9 @@ def target_series_schema(
 
 def variant_schema(metadata: dict[str, Any], config: dict[str, Any]) -> dict[str, Any]:
     """JSON Schema that forbids derives for one instrument variant from exemplar metadata and a tag config."""
-    from apischema.json_schema import deserialization_schema
-
     from forbids import schema
 
-    dataclass_ = schema.sidecar2schema(metadata, config, "Variant")
-    result = deserialization_schema(dataclass_, additional_properties=True)
-    result.pop("$schema", None)
-    return result
+    return schema.metadata2schema(metadata, config)
 
 
 def json_schema_errors(series_schema: dict[str, Any], metadata: dict[str, Any]) -> list[jsonschema.ValidationError]:

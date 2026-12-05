@@ -4,7 +4,6 @@ import logging
 import os
 
 import bids
-from jsonschema._utils import Unset
 from jsonschema.exceptions import ValidationError
 
 from . import schema
@@ -136,20 +135,12 @@ def process_validation(layout, subject, session):
     for error in validate(layout, subject=subject, session=session):
         no_error = False
 
-        formatted_message = error.message
-        if (
-            len(error.path) == 0
-            and not isinstance(error.instance, Unset)
-            and not error.relative_schema_path[0] == "required"
-        ):
-            formatted_message = f"non-existing schema for instrument {error.instance['__instrument__']}"
-
         lgr.error(
             "%s %s %s : %s",
             error.__class__.__name__,
             error.__notes__[0] if hasattr(error, "__notes__") else "",
             ".".join([str(e) for e in error.absolute_path]),
-            formatted_message,
+            error.message,
         )
         lgr.debug(error)
     if no_error:
