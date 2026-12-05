@@ -33,7 +33,7 @@ Unique-instance tags (e.g. `DeviceSerialNumber`) SHALL only be appended to the g
 - **THEN** that series may be grouped by tags including `SoftwareVersions`
 
 ### Requirement: Instrument key
-The instrument key of a data file SHALL be the values of the series' instrument tags taken from its effective metadata, joined with `-` in tag order.
+The instrument key of a data file SHALL be the values of the series' instrument tags taken from its own sidecar, joined with `-` in tag order.
 
 #### Scenario: Key composition
 - **WHEN** instrument tags are `[Manufacturer, ManufacturersModelName]` and metadata has `Siemens` and `Prisma`
@@ -47,7 +47,7 @@ A data file lacking one of its series' instrument tags SHALL produce an explicit
 - **THEN** a validation error names the file and the missing `Manufacturer` tag
 
 ### Requirement: Session context
-For each validated session, forBIDS SHALL build a session context mapping each instrument tag to the value shared by the effective metadata of all the session's data files that carry that tag.
+For each validated session, forBIDS SHALL build a session context mapping each instrument tag to the value shared by the own sidecars of all the session's data files that carry that tag.
 
 #### Scenario: Context from multiple files
 - **WHEN** a session's T1w, bold and dwi data files all have `Manufacturer` = `Siemens` and `ManufacturersModelName` = `Prisma`

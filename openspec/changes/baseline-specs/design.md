@@ -7,7 +7,7 @@ See proposal.md (Why, Known Deviations) for motivation; the specs in this change
 Current implementation, relevant to the approach:
 
 - `schema.py` builds Python dataclasses from exemplar sidecars (`make_dataclass` + apischema type annotations) and serializes them to an OpenAPI 3.1 `oneOf` + `discriminator` schema. The validator ignores the discriminator (deviation #10).
-- `init.py` and `validation.py` query `.json` sidecar files with pybids and read each file's own content (`get_dict()`), so inherited metadata is invisible (#7).
+- `init.py` and `validation.py` query `.json` sidecar files with pybids and read each file's own content (`get_dict()`); acquisitions (data files) are never enumerated (#7).
 - `validation.py` is a single generator mixing presence, run-count, metadata and unexpected-file checks; instrument resolution and `optional` logic are inlined (#4-#6, #8).
 - `tests/test_init.py` and `tests/test_validation.py` are empty; only two `schema.py` helpers are unit-tested.
 - Installed and usable without new dependencies: `jsonschema` 4.x, `pybids` 0.22, `bidsschematools` 2.x (a pybids dependency, BIDS 1.11 schema).
@@ -21,7 +21,7 @@ This change is implemented as a single long-lived change in phases (0, A-F, Z), 
 
 - Make every scenario of the specs an automated test, and use it as the definition of done for each phase.
 - Remove the dataclass/OpenAPI detour; generate and validate plain JSON Schema directly.
-- Make the data file + effective metadata the single unit used by init, validation and session context.
+- Make the data file + its own sidecar the single unit used by init, validation and session context.
 - Add no new runtime dependency; drop `apischema` and `openapi-schema-validator`.
 
 **Non-Goals:**
@@ -56,10 +56,12 @@ Constraint presets map directly to JSON Schema fragments (`=` → `const`, `*` �
 - The `bids` block stays a top-level sibling key; JSON Schema ignores unknown keywords, and it is stripped before validation as today.
 - *Alternative*: keep apischema/OpenAPI and post-process errors. Rejected: the error structure is fundamentally aggregated, and it keeps two dependencies and the keyword renaming.
 
-### D4. Data files and effective metadata via pybids
+### D4. Data files and their own sidecar
 
-Data files are enumerated per datatype by excluding companion and sidecar extensions (`.json`, `.tsv`, `.tsv.gz`, `.bval`, `.bvec`, ...) — i.e. files that carry the acquisition — and their effective metadata is obtained with pybids' inheritance-aware `get_metadata()`. A small module (`forbids/bidsio.py`) owns: listing data files, effective metadata, series key (entities minus `subject`/`run`[/`session`]), and instrument key. Both init and validation use it, replacing ad-hoc `.json` queries.
+Data files are enumerated per datatype by excluding companion and sidecar extensions (`.json`, `.tsv`, `.tsv.gz`, `.bval`, `.bvec`, ...) — i.e. files that carry the acquisition. An acquisition's metadata is **only its own sidecar** (same folder, same name with `.json`), read directly; BIDS inheritance is deliberately not applied. A small module (`forbids/bidsio.py`) owns: listing data files, finding the own sidecar, series key (entities minus `subject`/`run`[/`session`]), and instrument key. Both init and validation use it, replacing ad-hoc `.json` queries.
 
+- *Why not BIDS inheritance (pybids `get_metadata()`)*: forbids checks that a newly converted session followed the protocol, so the evidence must be what conversion produced for that acquisition. Higher-level sidecars are aggregated (heudiconv writes `task-*_bold.json`) or hand-written; merging them would let dataset-level values fill in fields missing from the acquisition and mask deviations.
+- Consequences: init skips series without own sidecars (no schema); validation reports a missing own sidecar for a schematized series, reports unexpected acquisitions only when they have their own sidecar, and ignores other data files without schema.
 - *Alternative*: classify data files with the BIDS schema's raw file rules (`rules.files.raw`). More exact but substantially more code; can replace the extension list later without changing behavior covered by the specs.
 
 ### D5. Session context as a pure function
@@ -87,7 +89,7 @@ Argparse subcommands (`init`, `validate`) replace the positional `command` strin
 
 ### D10. Delivery: one change, phased PRs
 
-Phases and their deviations: 0 tests; A plain JSON Schema and grouping (#10, #8 renaming, #11, #13, #14); B data files + effective metadata (#7, #12); C session context + instrument errors (#6, #8 placeholder, #16); D optional rules + run counts + load-time schema checks (#4, #5, #15); E datatypes (#1); F CLI (#2, #3, #9, #17, #18, #19); Z verification and archive. Order: 0 → A → B → C → D; E and F are independent. Each phase removes its `xfail` markers.
+Phases and their deviations: 0 tests; A plain JSON Schema and grouping (#10, #8 renaming, #11, #13, #14); B data files + own sidecars (#7, #12; also #2, #3 via the init restructuring); C session context + instrument errors (#6, #8 placeholder, #16); D optional rules + run counts + load-time schema checks (#4, #5, #15); E datatypes (#1); F CLI (#9, #17, #18, #19); Z verification and archive. Order: 0 → A → B → C → D; E and F are independent. Each phase removes its `xfail` markers.
 
 ## Risks / Trade-offs
 

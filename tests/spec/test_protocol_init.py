@@ -6,40 +6,49 @@ import json
 import logging
 
 import pytest
-from adapter import (json_schema_errors, read_series_schema, run_init,
-                     run_validate, schema_files, write_series_schema)
+from adapter import (read_series_schema, run_init, run_validate, schema_files,
+                     write_series_schema)
 from bids_builder import (BOLD_PARAMS, GE_PREMIER, SIEMENS_PRISMA,
                           SIEMENS_SKYRA, T1W_PARAMS, bids_path, series_data)
 from helpers import BOLD_SCHEMA, T1W_SCHEMA
 
 TWO_PRISMA = {("01", None): SIEMENS_PRISMA, ("02", None): SIEMENS_PRISMA}
 
-# --- Requirement: Data files are the unit of learning ------------------------------
+# --- Requirement: Learning from acquisition sidecars --------------------------------
 
 
-@pytest.mark.xfail(strict=True, reason="#7 inherited metadata ignored")
-def test_inherited_metadata(bids_builder):
-    data = {
-        bids_path(s, None, "func", "bold", task="rest"): {"EchoTime": BOLD_PARAMS["EchoTime"]} for s in ("01", "02")
-    }
-    inherited = dict(BOLD_PARAMS, **SIEMENS_PRISMA)
-    root = bids_builder(data, sidecars={"task-rest_bold.json": inherited})
+def _bold_variant_properties(root):
+    (branch,) = read_series_schema(root, BOLD_SCHEMA)["allOf"]
+    return branch["then"]["properties"]
+
+
+def test_inherited_value_not_learned(bids_builder):
+    own = {k: v for k, v in dict(BOLD_PARAMS, **SIEMENS_PRISMA).items() if k != "RepetitionTime"}
+    data = {bids_path(s, None, "func", "bold", task="rest"): own for s in ("01", "02")}
+    root = bids_builder(data, sidecars={"task-rest_bold.json": {"RepetitionTime": 2.0}})
     assert run_init(root).success
-    schema = read_series_schema(root, BOLD_SCHEMA)
-    metadata = dict(inherited, __instrument__="Siemens")
-    assert json_schema_errors(schema, metadata) == []
-    paths = [
-        ".".join(map(str, e.absolute_path)) for e in json_schema_errors(schema, dict(metadata, RepetitionTime=3.0))
-    ]
-    assert paths == ["RepetitionTime"]
+    assert "RepetitionTime" not in _bold_variant_properties(root)
 
 
-@pytest.mark.xfail(strict=True, reason="#7 data files without own sidecar ignored")
-def test_data_file_without_own_sidecar(bids_builder):
-    data = {bids_path(s, None, "func", "bold", task="rest"): None for s in ("01", "02")}
+def test_own_sidecar_value_learned(bids_builder):
+    own = dict(BOLD_PARAMS, RepetitionTime=2.0, **SIEMENS_PRISMA)
+    data = {bids_path(s, None, "func", "bold", task="rest"): own for s in ("01", "02")}
+    root = bids_builder(data, sidecars={"task-rest_bold.json": {"RepetitionTime": 2.5}})
+    assert run_init(root).success
+    assert _bold_variant_properties(root)["RepetitionTime"] == {"const": 2.0}
+
+
+# --- Requirement: No schema for series without acquisition sidecars ----------------
+
+
+def test_only_dataset_level_sidecar(bids_builder):
+    data = series_data(TWO_PRISMA, {("anat", "T1w"): T1W_PARAMS})
+    data.update({bids_path(s, None, "func", "bold", task="rest"): None for s in ("01", "02")})
     root = bids_builder(data, sidecars={"task-rest_bold.json": dict(BOLD_PARAMS, **SIEMENS_PRISMA)})
-    assert run_init(root).success
-    assert schema_files(root) == [BOLD_SCHEMA]
+    result = run_init(root)
+    assert result.success
+    assert schema_files(root) == [T1W_SCHEMA]
+    assert not any("bold" in m for m in result.messages(logging.ERROR))
 
 
 # --- Requirement: Series identification --------------------------------------------
@@ -59,7 +68,6 @@ def test_reconstruction_variants(bids_builder):
     assert schema_files(root) == ["sub-ref/anat/sub-ref_T1w.json", "sub-ref/anat/sub-ref_rec-norm_T1w.json"]
 
 
-@pytest.mark.xfail(strict=True, reason="#12 session-specific init crash")
 def test_session_specific_series(bids_builder):
     sessions = {(s, ses): SIEMENS_PRISMA for s in ("01", "02") for ses in ("1", "2")}
     root = bids_builder(series_data(sessions, {("anat", "T1w"): T1W_PARAMS}))

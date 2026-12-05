@@ -23,7 +23,6 @@ def test_session_factored_series(bids_builder):
     assert schema_files(root) == [T1W_SCHEMA]
 
 
-@pytest.mark.xfail(strict=True, reason="#12 session-specific init crash")
 def test_session_specific_series(bids_builder):
     root = bids_builder(
         series_data({("01", "1"): SIEMENS_PRISMA, ("02", "1"): SIEMENS_PRISMA}, {("anat", "T1w"): T1W_PARAMS})

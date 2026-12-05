@@ -8,7 +8,7 @@ forBIDS has no specification: its behavior is only defined by the code, which co
 
 - Introduce baseline specs describing the **intended** behavior of forBIDS. Specs are prescriptive: where the current code diverges, the spec wins and the divergence is fixed in follow-up changes. No code changes in this change.
 - Formalize key design decisions taken during exploration:
-  - The unit of protocol checking is the **data file** and its **effective metadata** (after the BIDS inheritance principle), not individual JSON sidecar files.
+  - The unit of protocol checking is the **data file** (acquisition), and its evidence is **its own sidecar** as produced by conversion (e.g. heudiconv). Higher-level sidecars (often aggregated or written by hand) never contribute: `init` generates no schema for series without own sidecars, and validation never lets a higher-level value satisfy or override a constraint. A data file of a schematized series without its own sidecar is an error; an unplanned acquisition with its own sidecar is an unexpected-acquisition error; a data file without own sidecar and without schema is ignored.
   - Series presence is governed by a single `optional` rule in the protocol schema: `true`, `false`, or an expression evaluated against the **session context** (instrument tags shared by the session's data files). This replaces the `optional` boolean + `required_for_instruments` list combination.
   - `init` derives each series' `optional` rule from the instrument grouping it found for that series.
   - Run-count constraints (`min_runs`/`max_runs`) apply only to sessions where the series is present.
@@ -31,7 +31,7 @@ forBIDS has no specification: its behavior is only defined by the code, which co
 4. `optional` is always written as `false`; `min_runs` counts sessions lacking the series.
 5. Missing series on instruments not listed in `required_for_instruments` pass silently.
 6. Session instrument is taken from the first value returned across the session; missing tags raise `IndexError`.
-7. Validation operates on `.json` sidecars within the subject/session only, ignoring inherited metadata and data files covered by higher-level sidecars.
+7. Init and validation enumerate `.json` sidecars instead of acquisitions (data files): a data file of a planned series lacking its own sidecar is not reported, and unexpected acquisitions are reported by their sidecar rather than their data file.
 8. Missing instrument tags are silently coerced to the string `"unknown"`.
 9. Unknown CLI commands exit non-zero without a message.
 10. Series schemas use an OpenAPI `oneOf` + `discriminator` that the validator does not apply: any metadata deviation surfaces as a single root error aggregating all instrument branches, which is then misreported as "non-existing schema for instrument"; the deviating field is never reported. Metadata keys colliding with Python keywords are also renamed with a `__` suffix.

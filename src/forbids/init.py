@@ -6,13 +6,13 @@ from __future__ import annotations
 import json
 import logging
 import os
-from collections import OrderedDict
+from collections import Counter
 from importlib.resources import files
 
 import bids
 from jsonschema.exceptions import ValidationError
 
-from . import schema
+from . import bidsio, schema
 
 configs = {}
 lgr = logging.getLogger(__name__)
@@ -41,55 +41,56 @@ def initialize(
     uniform_instruments: bool = True,
     uniform_sessions: bool = False,
     version_specific: bool = False,
-    instrument_grouping_tags: tuple = tuple(),
-) -> None:
-    # generates schemas from exemplar data for all unique set of entities
-    # (but factoring subject, run and session if uniform_sessions)
+) -> bool:
+    # generates schemas from exemplar data for all series
+    # (data files sharing entities, factoring subject, run and session if uniform_sessions)
+    # only acquisitions with their own sidecar are used as exemplars
     # attempts to group exemplar data by shared instrument tags going from coarser to finer grouping
     # if uniform_instruments is false, it also allows to group per unique instruments
 
-    all_datatypes = bids_layout.get_datatype()
-
-    # group by instrument tags across subject, (session) and runs
-    excl_ents = ["subject", "run"] + (["session"] if uniform_sessions else [])
-
+    factored = ("subject", "run") + (("session",) if uniform_sessions else ())
     successes = []
 
-    for datatype in all_datatypes:
+    for datatype in bids_layout.get_datatype():
         lgr.info("processing %s", datatype)
-        # list all unique sets of entities for this datatype
-        # should results in 1+ set per series, unless scanner differences requires separate series
-        # or results in different number of output series from the same sequence (eg. rec- acq-)
-        unique_series_entities = []
-        all_sidecars = bids_layout.get(datatype=datatype, extension=".json")
-        for sidecar in all_sidecars:
-            ents = tuple((k, v) for k, v in sidecar.entities.items() if k not in excl_ents)
-            if ents not in unique_series_entities:
-                unique_series_entities.append(ents)
+        # group acquisitions in series: should result in 1+ series per sequence
+        # (eg. rec- acq- variants are distinct series)
+        series = {}
+        for acq in bidsio.acquisitions(bids_layout, datatype=datatype):
+            series.setdefault(bidsio.series_key(acq.entities, factored), []).append(acq)
 
-        for series_entities in unique_series_entities:
-            series_entities = dict(series_entities)
-            for entity in schema.ALT_ENTITIES:
-                if entity not in series_entities:
-                    series_entities[entity] = bids.layout.Query.NONE
+        for key, series_acquisitions in series.items():
+            series_entities = dict(key)
+            if not any(acq.has_sidecar for acq in series_acquisitions):
+                lgr.info(
+                    "no acquisition sidecar for %s, no schema generated",
+                    _series_path(bids_layout, series_entities),
+                )
+                continue
             success = generate_series_model(
                 bids_layout,
+                series_entities,
+                series_acquisitions,
                 uniform_instruments=uniform_instruments,
                 version_specific=version_specific,
-                **series_entities,
             )
             successes.append(success)
     return all(successes)
 
 
+def _series_path(bids_layout: bids.BIDSLayout, series_entities: dict) -> str:
+    # relative path of the series schema in the protocol folder
+    return bids_layout.build_path(dict(series_entities, subject="ref", extension=".json"), absolute_paths=False)
+
+
 def generate_series_model(
     bids_layout: bids.BIDSLayout,
+    series_entities: dict,
+    series_acquisitions: list[bidsio.Acquisition],
     uniform_instruments: bool = True,
-    uniform_sessions: bool = True,
     version_specific: bool = False,
-    **series_entities: dict,
-):
-    # generates schemas from exemplar data for single set of entities describing the "series"
+) -> bool:
+    # generates the schema of a single series from its exemplar acquisitions (those with own sidecar)
     # attempts to group exemplar data by shared instrument tags going from coarser to finer grouping
     # if uniform_instruments is false, it also allows to group per unique instruments
 
@@ -102,37 +103,31 @@ def generate_series_model(
         # add version-tag based grouping as the last resort
         grouping_tags.extend(config["instrument"]["version_tags"])
 
-    # list all unique instruments and models for this datatype
-    instrument_groups = OrderedDict()
-
-    for tag in grouping_tags:
-        getter = f"get_{tag}"
-        if hasattr(bids_layout, getter):
-            instrument_groups[tag] = getattr(bids_layout, getter)(**series_entities)
-
-    non_null_entities = {k: v for k, v in series_entities.items() if not isinstance(v, bids.layout.Query)}
-    series_name = bids_layout.build_path(dict(non_null_entities, subject="ref"), absolute_paths=False)
-    series_sidecars = bids_layout.get(**series_entities)
+    series_name = _series_path(bids_layout, series_entities)
+    exemplars = [acq for acq in series_acquisitions if acq.has_sidecar]
+    # only group by instrument tags present in the exemplars
+    available_tags = [tag for tag in grouping_tags if any(tag in acq.metadata for acq in exemplars)]
 
     instrument_query_tags = []
     # try grouping from more global to finer, (eg. first manufacturer, then scanner, then scanner+coil, ...)
     # and keep the first grouping for which each group is consistent with its exemplar
-    for instrument_tag in instrument_groups:
+    for instrument_tag in available_tags:
         # cumulate instrument tags for query
         instrument_query_tags.append(instrument_tag)
 
-        sidecars_by_instrument_group = {}
-        # groups sidecars by instrument tags
-        for sc in series_sidecars:
-            sidecar_data = sc.get_dict()
+        exemplars_by_instrument_group = {}
+        # groups exemplars by instrument tags
+        for acq in exemplars:
             instr_grp = tuple(
-                (instr_tag, sidecar_data.get(instr_tag, "unknown")) for instr_tag in instrument_query_tags
+                (instr_tag, acq.metadata.get(instr_tag, "unknown")) for instr_tag in instrument_query_tags
             )
-            sidecars_by_instrument_group.setdefault(instr_grp, []).append(sc)
+            exemplars_by_instrument_group.setdefault(instr_grp, []).append(acq)
 
         try:
             # attempt to generate the schema
-            json_schema = schema.sidecars2seriesschema(sidecars_by_instrument_group, config_props=config["properties"])
+            json_schema = schema.acquisitions2seriesschema(
+                exemplars_by_instrument_group, config_props=config["properties"]
+            )
         except ValidationError as error:
             lgr.warning("failed to group %s with %s", series_name, str(instrument_query_tags))
             lgr.warning(
@@ -144,18 +139,11 @@ def generate_series_model(
             )
             continue  # move on to next instrument grouping
 
-        instruments_non_optional = set()
         # one instrument grouping scheme worked!
-        runs_per_session = []
-        for subject in bids_layout.get_subjects():
-            for session in bids_layout.get_session(subject=subject) or [bids.layout.Query.NONE]:
-                session_series = bids_layout.get(subject=subject, session=session, **series_entities)
-                num_series = len(session_series)
-                runs_per_session.append(num_series)
-                if num_series:
-                    instruments_non_optional.add(
-                        schema.get_instrument_key(session_series[0].get_dict(), instrument_query_tags)
-                    )
+        runs = Counter((acq.entities["subject"], acq.entities.get("session")) for acq in series_acquisitions)
+        instruments_non_optional = {schema.get_instrument_key(acq.metadata, instrument_query_tags) for acq in exemplars}
+        runs_per_session = [runs.get(subject_session, 0) for subject_session in _sessions(bids_layout, series_entities)]
+
         # generate paths and folder
         schema_path_abs = os.path.join(bids_layout.root, schema.FORBIDS_SCHEMA_FOLDER, series_name)
         os.makedirs(os.path.dirname(schema_path_abs), exist_ok=True)
@@ -176,3 +164,13 @@ def generate_series_model(
 
     lgr.error("failed to generate a schema for %s", series_name)
     return False
+
+
+def _sessions(bids_layout: bids.BIDSLayout, series_entities: dict) -> list[tuple[str, str | None]]:
+    # (subject, session) pairs the series applies to: all of them, or those of its session if session-specific
+    pairs = []
+    for subject in bids_layout.get_subjects():
+        for session in bids_layout.get_sessions(subject=subject) or [None]:
+            if "session" not in series_entities or session == series_entities["session"]:
+                pairs.append((subject, session))
+    return pairs

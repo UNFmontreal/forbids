@@ -30,7 +30,7 @@ SRC = Path(__file__).resolve().parents[2] / "src"
 class Issue:
     """A normalized validation error."""
 
-    kind: str  # missing | unexpected | runs | metadata | instrument | rule | conflict
+    kind: str  # missing | unexpected | sidecar | runs | metadata | instrument | rule | conflict
     file: str | None = None  # relative path of the data file or expected path
     field: str | None = None  # dotted metadata field path
     message: str = ""
@@ -192,6 +192,8 @@ def _normalize(error) -> Issue:
     notes = getattr(error, "__notes__", None) or []
     file = notes[0] if notes else None
     message = error.message
+    if isinstance(error, getattr(validation, "MissingSidecarError", ())):
+        return Issue("sidecar", file, None, message)
     if isinstance(error, validation.BIDSFileError):
         if message.startswith("Unexpected"):
             return Issue("unexpected", message.split()[-1], None, message)

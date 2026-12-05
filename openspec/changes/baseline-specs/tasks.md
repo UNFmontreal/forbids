@@ -24,12 +24,12 @@
 - [x] 2.7 Make coarse-to-fine grouping select the first grouping whose per-group schemas validate all exemplars, dropping the subject-coverage check (#13); verify the multi-vendor and model-specific grouping tests pass
 - [x] 2.8 Name the field and the offending preset in unsupported-preset errors (#14); verify the unknown-preset test passes
 
-## 3. Phase B — Data files and effective metadata (#7, #12)
+## 3. Phase B — Data files and own sidecars (#7, #12, #2, #3)
 
-- [ ] 3.1 Create `forbids/bidsio.py` listing data files per datatype, their effective metadata via pybids inheritance, and series keys (design D4); verify unit tests on builder datasets with inherited sidecars
-- [ ] 3.2 Port init to learn from data files and effective metadata; verify `protocol-init` inherited-metadata, sidecar-less data file and series-identification tests pass
-- [ ] 3.3 Port validation to check data files with effective metadata and to detect unexpected data files instead of `.json` files; verify `session-validation` data-file, override and unexpected-file tests pass
-- [ ] 3.4 Ensure companion files are never reported; verify the companion-files-not-checked test passes
+- [x] 3.1 Create `forbids/bidsio.py` listing data files per datatype, finding each one's own sidecar (no inheritance), and computing series keys (design D4); verify unit tests on builder datasets mixing own and dataset-level sidecars
+- [x] 3.2 Port init to learn only from data files with their own sidecar and to skip series without any (also fixing the session-specific crash #12); verify `protocol-init` own-sidecar, no-schema, series-identification and session-specific tests pass
+- [x] 3.3 Port validation to check each data file's own sidecar, report missing own sidecars for schematized series, report unexpected acquisitions by data file, and ignore unschematized data files without own sidecar; verify the corresponding `session-validation` tests pass
+- [x] 3.4 Ensure companion files are never reported; verify the companion-files-not-checked test passes
 
 ## 4. Phase C — Session context and instrument errors (#6, #8, #16)
 
@@ -52,10 +52,10 @@
 - [ ] 6.2 Warn and skip unsupported datatypes in init and validation; verify unsupported-datatype tests in `sidecar-constraints` and `session-validation` pass
 - [ ] 6.3 Raise an error naming the field for unsupported presets; verify the invalid-preset test passes
 
-## 7. Phase F — CLI (#2, #3, #9, #17, #18, #19)
+## 7. Phase F — CLI (#9, #17, #18, #19)
 
 - [ ] 7.1 Move the CLI to argparse subcommands with usage on unknown command (design D9); verify the unknown-command test passes
-- [ ] 7.2 Propagate `--session-specific` to series identification and schema paths; verify session-specific init tests in `cli`, `protocol-init` and `protocol-schema` pass
+- [x] 7.2 Propagate `--session-specific` to series identification and schema paths; verify session-specific init tests in `cli`, `protocol-init` and `protocol-schema` pass
 - [ ] 7.3 Make error report lines include kind, path, field path and message, and init report failing series with continue-on-failure; verify `cli` error-reporting and init-outcome tests pass
 - [ ] 7.4 Update README usage section for the subcommands and options; verify `forbids --help` output matches the documented usage
 

@@ -6,7 +6,7 @@ import os
 import bids
 from jsonschema.exceptions import ValidationError
 
-from . import schema
+from . import bidsio, schema
 
 lgr = logging.getLogger(__name__)
 DEBUG = bool(os.environ.get("DEBUG", False))
@@ -23,6 +23,11 @@ class BIDSFileError(ValidationError):
     pass
 
 
+class MissingSidecarError(BIDSFileError):
+    # class to represent an acquisition of a planned series without its own sidecar
+    pass
+
+
 def validate(bids_layout: bids.BIDSLayout, **entities: dict[str, str | list]):
     # validates the data specified by entities using the schema present in the `.forbids` folder
 
@@ -31,8 +36,6 @@ def validate(bids_layout: bids.BIDSLayout, **entities: dict[str, str | list]):
     # get sidecars for the session or ones factored at a higher level
     ref_sidecars = ref_layout.get(session=[entities.get("session"), None], extension=".json")
 
-    all_sidecars = bids_layout.get(extension=".json", **entities)
-
     subjects = bids_layout.get_subject(subject=entities.pop("subject"))
 
     is_multisession = len(bids_layout.get_session())
@@ -40,11 +43,10 @@ def validate(bids_layout: bids.BIDSLayout, **entities: dict[str, str | list]):
     if is_multisession:
         lgr.info("The dataset is multi-session.")
 
-    all_sidecars = bids_layout.get(
-        extension=".json",
-        subject=subjects,
-        session=entities["session"],
-    )
+    # acquisitions of the validated subjects/sessions not yet matched to a series
+    unmatched = {
+        acq.relpath: acq for acq in bidsio.acquisitions(bids_layout, subject=subjects, session=entities["session"])
+    }
 
     for ref_sidecar in ref_sidecars:
         lgr.info("validating %s", str(ref_sidecar.relpath))
@@ -83,9 +85,9 @@ def validate(bids_layout: bids.BIDSLayout, **entities: dict[str, str | list]):
                     session_instrument_tags, bidsfile_constraints["instrument_tags"]
                 )
 
-                sidecars_to_validate = bids_layout.get(**query_entities)
+                acquisitions = bidsio.acquisitions(bids_layout, **query_entities)
 
-                if not sidecars_to_validate:
+                if not acquisitions:
                     if not bidsfile_constraints.get("optional", False):
                         if session_instrument_key in bidsfile_constraints.get("required_for_instruments", []):
                             yield BIDSFileError(f"{expected_sidecar}", "no match")
@@ -93,7 +95,7 @@ def validate(bids_layout: bids.BIDSLayout, **entities: dict[str, str | list]):
                     else:
                         lgr.info(f"optional {ref_sidecar.relpath} not present for sub-{subject} ses-{session}")
 
-                num_sidecars = len(sidecars_to_validate)
+                num_sidecars = len(acquisitions)
                 min_runs = bidsfile_constraints.get("min_runs", 0)
                 max_runs = bidsfile_constraints.get("max_runs", 1e10)
 
@@ -106,16 +108,21 @@ def validate(bids_layout: bids.BIDSLayout, **entities: dict[str, str | list]):
                         f"Expected at most {max_runs} runs for {expected_sidecar}, found {num_sidecars}"
                     )
 
-                for sidecar in sidecars_to_validate:
-                    if sidecar in all_sidecars:
-                        all_sidecars.remove(sidecar)
-                    else:
-                        lgr.error("an error occurred")
-                    lgr.debug("validating %s", sidecar.relpath)
-                    sidecar_data = schema.prepare_metadata(sidecar, bidsfile_constraints["instrument_tags"])
-                    yield from add_path_note_to_error(validator, sidecar_data, sidecar.relpath)
-    for extra_sidecar in all_sidecars:
-        yield BIDSFileError(f"Unexpected BIDS file {extra_sidecar.relpath}")
+                for acq in acquisitions:
+                    unmatched.pop(acq.relpath, None)
+                    if not acq.has_sidecar:
+                        error = MissingSidecarError(f"No acquisition sidecar for {acq.relpath}")
+                        error.add_note(acq.relpath)
+                        yield error
+                        continue
+                    lgr.debug("validating %s", acq.relpath)
+                    sidecar_data = schema.prepare_metadata(acq.metadata, bidsfile_constraints["instrument_tags"])
+                    yield from add_path_note_to_error(validator, sidecar_data, acq.relpath)
+    for acq in unmatched.values():
+        if acq.has_sidecar:
+            yield BIDSFileError(f"Unexpected acquisition {acq.relpath}")
+        else:
+            lgr.debug("ignoring %s: no acquisition sidecar and no series schema", acq.relpath)
 
 
 def add_path_note_to_error(validator, sidecar_data, filepath):

@@ -5,7 +5,6 @@ import os
 import re
 from typing import Any
 
-import bids.layout
 import jsonschema
 
 lgr = logging.getLogger(__name__)
@@ -108,29 +107,31 @@ def get_validator(sidecar_schema: dict[str, Any]) -> jsonschema.protocols.Valida
     return validator_cls(sidecar_schema)
 
 
-def sidecars2seriesschema(
-    sidecars_groups: dict[Any, list[bids.layout.BIDSJSONFile]],
+def acquisitions2seriesschema(
+    acquisitions_groups: dict[Any, list[Any]],
     config_props: dict[str, Any],
 ) -> dict[str, Any]:
-    # from sidecars grouped by instrument, generate a series schema with one variant per group
-    # raises jsonschema.ValidationError if a group's sidecars are not consistent with its exemplar
+    # from acquisitions (with `relpath` and own sidecar `metadata`) grouped by instrument,
+    # generate a series schema with one variant per group
+    # raises jsonschema.ValidationError if a group's acquisitions are not consistent with its exemplar
 
     variants = {}
-    for keys, sidecars in sidecars_groups.items():
+    for keys, acquisitions in acquisitions_groups.items():
         instrument_tags = [k[0] for k in keys]
-        sidecars = list(sidecars)
         # generate schema from first exemplar
-        exemplar = sidecars[0]
+        exemplar = acquisitions[0]
         lgr.info("generating schema from %s", exemplar.relpath)
-        metadata = prepare_metadata(exemplar, instrument_tags)
+        metadata = prepare_metadata(exemplar.metadata, instrument_tags)
         variant = metadata2schema(metadata, config_props)
-        # check if we can apply the schema from 1st sidecar to the others:
+        # check if we can apply the schema from 1st acquisition to the others:
         validator = get_validator(variant)
-        for sidecar in sidecars[1:]:
-            lgr.info("validating schema from %s", sidecar.relpath)
-            error = jsonschema.exceptions.best_match(validator.iter_errors(prepare_metadata(sidecar, instrument_tags)))
+        for acq in acquisitions[1:]:
+            lgr.info("validating schema from %s", acq.relpath)
+            error = jsonschema.exceptions.best_match(
+                validator.iter_errors(prepare_metadata(acq.metadata, instrument_tags))
+            )
             if error is not None:
-                error.add_note(sidecar.relpath)
+                error.add_note(acq.relpath)
                 raise error
         variants[metadata[INSTRUMENT_PROPERTY]] = variant
     return series_schema(variants)
@@ -145,11 +146,11 @@ def get_instrument_key(
 
 
 def prepare_metadata(
-    sidecar: bids.layout.BIDSJSONFile,
+    metadata: dict[str, Any],
     instrument_tags: list[str],
-):
-    # prepares sidecar data for use with json_schema:
+) -> dict[str, Any]:
+    # prepares acquisition metadata for use with json_schema:
     # adds an aggregate tag of all schema-defined instrument tags
-    sidecar_data = dict(sidecar.get_dict())
-    sidecar_data[INSTRUMENT_PROPERTY] = get_instrument_key(sidecar_data, instrument_tags)
-    return sidecar_data
+    prepared = dict(metadata)
+    prepared[INSTRUMENT_PROPERTY] = get_instrument_key(prepared, instrument_tags)
+    return prepared

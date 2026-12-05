@@ -12,26 +12,37 @@ from helpers import BOLD_SCHEMA, DWI_SCHEMA, T1W_SCHEMA, write_protocol
 
 BOLD_FILE = bids_path("01", None, "func", "bold", task="rest")
 
-# --- Requirement: Data files are the unit of validation ------------------------------
+# --- Requirement: Acquisition sidecars are the evidence -------------------------------
 
 
-def _inherited_bold(root, own_sidecar):
-    inherited = dict(BOLD_PARAMS, RepetitionTime=2.5, **SIEMENS_PRISMA)
-    make_bids(root, {BOLD_FILE: own_sidecar}, sidecars={"task-rest_bold.json": inherited})
+def _bold_with_dataset_sidecar(root, own_sidecar, dataset_sidecar):
+    make_bids(root, {BOLD_FILE: own_sidecar}, sidecars={"task-rest_bold.json": dataset_sidecar})
     write_protocol(root, BOLD_SCHEMA, dict(BOLD_PARAMS, RepetitionTime=2.0), [SIEMENS_PRISMA])
     return run_validate(root, "01")
 
 
-@pytest.mark.xfail(strict=True, reason="#7 inherited metadata ignored")
-def test_inherited_value_violates_protocol(tmp_path):
-    result = _inherited_bold(tmp_path / "ds", {"EchoTime": BOLD_PARAMS["EchoTime"]})
+def test_inherited_value_does_not_satisfy_the_protocol(tmp_path):
+    own = {k: v for k, v in dict(BOLD_PARAMS, **SIEMENS_PRISMA).items() if k != "RepetitionTime"}
+    result = _bold_with_dataset_sidecar(tmp_path / "ds", own, {"RepetitionTime": 2.0})
+    assert len(result.issues) == 1
+    assert "RepetitionTime" in result.issues[0].message
+    assert "sub-01_task-rest_bold" in result.issues[0].file
+
+
+def test_own_sidecar_value_checked(tmp_path):
+    own = dict(BOLD_PARAMS, RepetitionTime=2.5, **SIEMENS_PRISMA)
+    result = _bold_with_dataset_sidecar(tmp_path / "ds", own, {"RepetitionTime": 2.0})
     assert [(i.kind, i.field) for i in result.issues] == [("metadata", "RepetitionTime")]
     assert "sub-01_task-rest_bold" in result.issues[0].file
 
 
-@pytest.mark.xfail(strict=True, reason="#7 inherited metadata ignored")
-def test_session_level_override(tmp_path):
-    assert _inherited_bold(tmp_path / "ds", {"RepetitionTime": 2.0}).compliant
+# --- Requirement: Missing acquisition sidecar --------------------------------------------
+
+
+def test_converted_run_without_sidecar(tmp_path):
+    result = _bold_with_dataset_sidecar(tmp_path / "ds", None, dict(BOLD_PARAMS, RepetitionTime=2.0, **SIEMENS_PRISMA))
+    assert [i.kind for i in result.issues] == ["sidecar"]
+    assert result.issues[0].file.endswith("sub-01_task-rest_bold.nii.gz")
 
 
 # --- Requirement: Applicable series schemas -----------------------------------------
@@ -134,7 +145,6 @@ def test_required_field_missing(bids_builder):
 # --- Requirement: Unexpected data files ------------------------------------------------
 
 
-@pytest.mark.xfail(strict=True, reason="#7 unexpected sidecars reported instead of data files")
 def test_unplanned_acquisition(bids_builder):
     series = {("anat", "T1w"): T1W_PARAMS, ("anat", "acq-test_T2w"): T1W_PARAMS}
     root = bids_builder(series_data({("01", None): SIEMENS_PRISMA}, series))
@@ -142,6 +152,18 @@ def test_unplanned_acquisition(bids_builder):
     result = run_validate(root, "01")
     assert [i.kind for i in result.issues] == ["unexpected"]
     assert result.issues[0].file.endswith("sub-01_acq-test_T2w.nii.gz")
+
+
+# --- Requirement: Data files without acquisition metadata ignored -------------------------
+
+
+def test_manually_documented_data(bids_builder):
+    data = series_data({("01", None): SIEMENS_PRISMA}, {("anat", "T1w"): T1W_PARAMS})
+    data[BOLD_FILE] = None
+    root = bids_builder(data, sidecars={"task-rest_bold.json": dict(BOLD_PARAMS, **SIEMENS_PRISMA)})
+    write_protocol(root, T1W_SCHEMA, T1W_PARAMS, [SIEMENS_PRISMA])
+    result = run_validate(root, "01")
+    assert result.compliant, result.issues
 
 
 @pytest.mark.xfail(strict=True, reason="#1 unsupported datatypes reported as unexpected")

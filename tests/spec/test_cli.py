@@ -45,7 +45,6 @@ def test_init_with_unmodeled_series(bids_builder):
 # --- Requirement: Init options ------------------------------------------------------------
 
 
-@pytest.mark.xfail(strict=True, reason="#2 --session-specific not propagated; #12")
 def test_session_specific_init(bids_builder):
     sessions = {(s, ses): SIEMENS_PRISMA for s in ("01", "02") for ses in ("1", "2")}
     root = bids_builder(series_data(sessions, {("anat", "T1w"): T1W_PARAMS}))

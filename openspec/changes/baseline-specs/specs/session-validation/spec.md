@@ -6,16 +6,23 @@ Defines how forBIDS checks a subject/session against the protocol schema: that r
 
 ## ADDED Requirements
 
-### Requirement: Data files are the unit of validation
-Validation SHALL check data files using their effective metadata, obtained by applying the BIDS inheritance principle across all applicable sidecars.
+### Requirement: Acquisition sidecars are the evidence
+Validation SHALL check each data file of the session using only its own sidecar (same name and folder) as the acquisition's metadata. Higher-level sidecars SHALL NOT satisfy or override constraints.
 
-#### Scenario: Inherited value violates protocol
-- **WHEN** a dataset-level sidecar sets `RepetitionTime` to 2.5 while the protocol requires 2.0, and the session-level data file has no override
+#### Scenario: Inherited value does not satisfy the protocol
+- **WHEN** the protocol constrains `RepetitionTime` to 2.0, a data file's own sidecar lacks `RepetitionTime`, and a dataset-level sidecar sets it to 2.0
+- **THEN** an error reports `RepetitionTime` as missing for that data file
+
+#### Scenario: Own sidecar value checked
+- **WHEN** a dataset-level sidecar sets `RepetitionTime` to 2.0 as required but the data file's own sidecar sets it to 2.5
 - **THEN** a metadata error on `RepetitionTime` is reported for that data file
 
-#### Scenario: Session-level override
-- **WHEN** a dataset-level sidecar sets `RepetitionTime` to 2.5 but the data file's own sidecar sets it to 2.0 as required
-- **THEN** no error is reported on `RepetitionTime`
+### Requirement: Missing acquisition sidecar
+A data file belonging to a series that has a series schema but lacking its own sidecar SHALL be reported as an error naming the data file.
+
+#### Scenario: Converted run without sidecar
+- **WHEN** the protocol has a bold series schema and the session's bold data file has no own sidecar (only a dataset-level one)
+- **THEN** an error reports the missing acquisition sidecar for that data file
 
 ### Requirement: Applicable series schemas
 For a validated session, validation SHALL apply every session-factored series schema and, if the schema is session-specific, the series schemas of that session label.
@@ -62,15 +69,22 @@ Each data file of a series SHALL be validated against the series schema alternat
 - **THEN** an error reports that no schema exists for that instrument
 
 #### Scenario: Required field missing
-- **WHEN** a constrained field is absent from a data file's effective metadata
+- **WHEN** a constrained field is absent from a data file's own sidecar
 - **THEN** an error reports the missing field for that file
 
 ### Requirement: Unexpected data files
-Every data file of a supported datatype in the validated session SHALL belong to a series of the protocol schema; any other data file SHALL be reported as unexpected.
+A data file of a supported datatype in the validated session that has its own sidecar and belongs to no series of the protocol schema SHALL be reported as an unexpected-acquisition error naming the data file.
 
 #### Scenario: Unplanned acquisition
-- **WHEN** a session contains `acq-test_T2w.nii.gz` and the protocol has no such series
-- **THEN** an error reports the unexpected data file
+- **WHEN** a session contains `acq-test_T2w.nii.gz` with its own sidecar and the protocol has no such series
+- **THEN** an error reports the unexpected data file `acq-test_T2w.nii.gz`
+
+### Requirement: Data files without acquisition metadata ignored
+A data file without its own sidecar that belongs to no series of the protocol schema SHALL NOT be reported.
+
+#### Scenario: Manually documented data
+- **WHEN** a session contains a data file described only by a dataset-level sidecar and the protocol has no schema for its series
+- **THEN** no error is reported for that data file
 
 #### Scenario: Unsupported datatype ignored
 - **WHEN** a session contains `eeg` data and EEG is not a supported modality

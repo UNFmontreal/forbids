@@ -6,16 +6,23 @@ Defines how `init` learns a protocol schema from exemplar BIDS data: identifying
 
 ## ADDED Requirements
 
-### Requirement: Data files are the unit of learning
-Init SHALL learn from data files and their effective metadata, obtained by applying the BIDS inheritance principle across all applicable sidecars (dataset, subject, session and file level).
+### Requirement: Learning from acquisition sidecars
+Init SHALL learn from data files that have their own sidecar (same name and folder), using only that sidecar's content as the acquisition's metadata. Higher-level sidecars (dataset, subject or session level) SHALL NOT contribute to learned constraints.
 
-#### Scenario: Inherited metadata
-- **WHEN** `RepetitionTime` is defined only in a dataset-level `task-rest_bold.json` and the bold data files have no field-level override
-- **THEN** the generated bold series schema constrains `RepetitionTime` with the inherited value
+#### Scenario: Inherited value not learned
+- **WHEN** bold data files have their own sidecars without `RepetitionTime`, and `RepetitionTime` is defined only in a dataset-level `task-rest_bold.json`
+- **THEN** the generated bold series schema does not constrain `RepetitionTime`
 
-#### Scenario: Data file without own sidecar
-- **WHEN** a bold data file has no sidecar at its own level but inherits one from the dataset level
-- **THEN** it is included as an exemplar of its series
+#### Scenario: Own sidecar value learned
+- **WHEN** bold data files have their own sidecars with `RepetitionTime` 2.0 and a dataset-level `task-rest_bold.json` sets it to 2.5
+- **THEN** the generated bold series schema constrains `RepetitionTime` to 2.0
+
+### Requirement: No schema for series without acquisition sidecars
+Init SHALL NOT generate a series schema for a series whose data files have no own sidecar, since their metadata is not produced by conversion of the acquisition.
+
+#### Scenario: Only dataset-level sidecar
+- **WHEN** bold data files have no own sidecar and only a dataset-level `task-rest_bold.json` describes them
+- **THEN** no bold series schema is generated, and init does not report a failure for that series
 
 ### Requirement: Series identification
 Init SHALL define a series as a unique combination of BIDS entities of data files excluding `subject` and `run`, and also excluding `session` unless session-specific mode is requested. Absence of `acquisition` or `reconstruction` SHALL be treated as a distinct value.

@@ -18,7 +18,7 @@ The protocol schema SHALL be stored in a `.forbids/` folder at the BIDS dataset 
 - **THEN** the series schema is stored at `.forbids/sub-ref/ses-1/anat/sub-ref_ses-1_T1w.json`
 
 ### Requirement: Series schema is a JSON Schema
-Each series schema file SHALL be a valid plain JSON Schema (draft 2020-12, no vendor-specific keywords) constraining the effective metadata of the series' data files, allowing metadata fields not constrained by the schema.
+Each series schema file SHALL be a valid plain JSON Schema (draft 2020-12, no vendor-specific keywords) constraining the metadata (own sidecars) of the series' data files, allowing metadata fields not constrained by the schema.
 
 #### Scenario: Standard tooling
 - **WHEN** a series schema file is checked by any draft 2020-12 compliant JSON Schema validator
