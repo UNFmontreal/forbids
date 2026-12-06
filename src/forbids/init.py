@@ -15,9 +15,6 @@ from . import bidsio, instrument, schema, tagconfig
 
 lgr = logging.getLogger(__name__)
 
-DEBUG = bool(os.environ.get("DEBUG", False))
-lgr.setLevel(logging.DEBUG if DEBUG else logging.INFO)
-
 
 def initialize(
     bids_layout: bids.BIDSLayout,
@@ -32,7 +29,7 @@ def initialize(
     # if uniform_instruments is false, it also allows to group per unique instruments
 
     factored = ("subject", "run") + (("session",) if uniform_sessions else ())
-    successes = []
+    failed = []
 
     # acquisitions of each (subject, session), to know the instrument of sessions lacking a series
     session_acquisitions = {}
@@ -68,8 +65,13 @@ def initialize(
                 uniform_instruments=uniform_instruments,
                 version_specific=version_specific,
             )
-            successes.append(success)
-    return all(successes)
+            if not success:
+                failed.append(_series_path(bids_layout, series_entities))
+    if failed:
+        lgr.error("failed to generate a schema for %d series: %s", len(failed), ", ".join(failed))
+    else:
+        lgr.info("generated the protocol schema in %s", os.path.join(bids_layout.root, schema.FORBIDS_SCHEMA_FOLDER))
+    return not failed
 
 
 def _series_path(bids_layout: bids.BIDSLayout, series_entities: dict) -> str:

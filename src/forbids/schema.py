@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import logging
-import os
 import re
 from typing import Any
 
@@ -10,8 +9,6 @@ import jsonschema
 from .instrument import INSTRUMENT_PROPERTY, instrument_key
 
 lgr = logging.getLogger(__name__)
-DEBUG = bool(os.environ.get("DEBUG", False))
-lgr.setLevel(logging.DEBUG if DEBUG else logging.INFO)
 
 FORBIDS_SCHEMA_FOLDER = ".forbids"
 JSON_SCHEMA_DIALECT = "https://json-schema.org/draft/2020-12/schema"

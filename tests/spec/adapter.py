@@ -74,8 +74,15 @@ class _Collect(logging.Handler):
 def _capture():
     handler = _Collect()
     logger = logging.getLogger("forbids")
+    level = logger.level
     logger.addHandler(handler)
-    return handler, lambda: logger.removeHandler(handler)
+    logger.setLevel(logging.DEBUG)
+
+    def detach():
+        logger.removeHandler(handler)
+        logger.setLevel(level)
+
+    return handler, detach
 
 
 # ---------------------------------------------------------------------------------
@@ -185,29 +192,10 @@ def instrument_key(metadata: dict[str, Any], tags: list[str]) -> str:
 
 
 def _normalize(error) -> Issue:
-    from jsonschema.exceptions import ValidationError
-
     from forbids import validation
 
-    notes = getattr(error, "__notes__", None) or []
-    file = notes[0] if notes else None
-    message = error.message
-    if isinstance(error, getattr(validation, "RuleIssueError", ())):
-        return Issue("rule", file, None, message)
-    if isinstance(error, getattr(validation, "MissingSidecarError", ())):
-        return Issue("sidecar", file, None, message)
-    if isinstance(error, validation.BIDSFileError):
-        if message.startswith("Unexpected"):
-            return Issue("unexpected", message.split()[-1], None, message)
-        if "runs for" in message:
-            return Issue("runs", None, None, message)
-        return Issue("missing", message, None, message)
-    if isinstance(error, ValidationError):
-        path = ".".join(str(p) for p in error.absolute_path) or None
-        if path == "__instrument__":
-            return Issue("instrument", file, path, message)
-        return Issue("metadata", file, path, message)
-    return Issue("unknown", file, None, str(error))
+    path = ".".join(str(p) for p in error.absolute_path) or None
+    return Issue(validation.error_kind(error), validation.error_file(error), path, error.message)
 
 
 def run_validate(root: Path, subject: str, session: str | None = None) -> ValidateResult:

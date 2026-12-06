@@ -48,7 +48,6 @@ def test_converted_run_without_sidecar(tmp_path):
 # --- Requirement: Applicable series schemas -----------------------------------------
 
 
-@pytest.mark.xfail(strict=True, reason="#17 session labels passed as a list miss session-specific schemas")
 def test_session_specific_protocol(bids_builder):
     data = series_data({("01", "1"): SIEMENS_PRISMA}, {("anat", "T1w"): T1W_PARAMS})
     data.update(series_data({("01", "2"): SIEMENS_PRISMA}, {("func", "task-rest_bold"): BOLD_PARAMS}))

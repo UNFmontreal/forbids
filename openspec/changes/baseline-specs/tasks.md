@@ -54,10 +54,12 @@
 
 ## 7. Phase F — CLI (#9, #17, #18, #19)
 
-- [ ] 7.1 Move the CLI to argparse subcommands with usage on unknown command (design D9); verify the unknown-command test passes
+- [x] 7.1 Move the CLI to argparse subcommands with usage on unknown command (design D9); verify the unknown-command test passes
 - [x] 7.2 Propagate `--session-specific` to series identification and schema paths; verify session-specific init tests in `cli`, `protocol-init` and `protocol-schema` pass
-- [ ] 7.3 Make error report lines include kind, path, field path and message, and init report failing series with continue-on-failure; verify `cli` error-reporting and init-outcome tests pass
-- [ ] 7.4 Update README usage section for the subcommands and options; verify `forbids --help` output matches the documented usage
+- [x] 7.3 Make error report lines include kind, path, field path and message, and init report failing series with continue-on-failure; verify `cli` error-reporting and init-outcome tests pass
+- [x] 7.5 Load session-specific series schemas when session labels are passed as a list, and check them only for their session; verify the session-specific protocol test in `session-validation` passes (#17)
+- [x] 7.6 Configure logging once in the CLI so `DEBUG` emits debug-level messages with source locations; verify the debug-enabled `cli` test passes (#19)
+- [x] 7.4 Update README usage section for the subcommands and options; verify `forbids --help` output matches the documented usage
 
 ## 8. Phase Z — Integration verification
 

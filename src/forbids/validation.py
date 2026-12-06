@@ -13,28 +13,69 @@ from jsonschema.exceptions import SchemaError, ValidationError
 from . import bidsio, instrument, rules, schema, tagconfig
 
 lgr = logging.getLogger(__name__)
-DEBUG = bool(os.environ.get("DEBUG", False))
-lgr.setLevel(logging.DEBUG if DEBUG else logging.INFO)
 
 
 class BIDSJSONError(ValidationError):
     # class to represent BIDS metadata error
-    pass
+    kind = "metadata"
 
 
 class BIDSFileError(ValidationError):
     # class to represent error of BIDS file missing or unexpected
-    pass
+    kind = "file"
+
+
+class MissingSeriesError(BIDSFileError):
+    # a required series is absent from a session
+    kind = "missing"
+
+
+class UnexpectedAcquisitionError(BIDSFileError):
+    # an acquisition (with its own sidecar) matching no series schema
+    kind = "unexpected"
+
+
+class RunCountError(BIDSFileError):
+    # a present series has fewer or more runs than allowed
+    kind = "runs"
 
 
 class MissingSidecarError(BIDSFileError):
     # class to represent an acquisition of a planned series without its own sidecar
-    pass
+    kind = "sidecar"
 
 
 class RuleIssueError(ValidationError):
     # class to represent an `optional` rule that cannot be evaluated for a session
-    pass
+    kind = "rule"
+
+
+def _with_file(error: ValidationError, path: str) -> ValidationError:
+    error.add_note(path)
+    return error
+
+
+def error_kind(error: ValidationError) -> str:
+    """Kind of a reported error: missing, unexpected, runs, sidecar, rule, instrument or metadata."""
+    kind = getattr(error, "kind", None)
+    if kind:
+        return kind
+    # errors from a series schema validator: the synthetic `__instrument__` or a metadata field
+    return "instrument" if list(error.absolute_path) == ["__instrument__"] else "metadata"
+
+
+def error_file(error: ValidationError) -> str | None:
+    """File, or expected path, the error is about."""
+    notes = getattr(error, "__notes__", None)
+    return notes[0] if notes else None
+
+
+def format_error(error: ValidationError) -> str:
+    field = ".".join(str(p) for p in error.absolute_path)
+    message = error.message
+    if field and not isinstance(error.instance, (dict, list)):
+        message += f" (found {error.instance!r})"
+    return " ".join(part for part in (error_kind(error), error_file(error), field) if part) + f": {message}"
 
 
 class ProtocolSchemaError(Exception):
@@ -53,10 +94,20 @@ class SeriesSchema:
     max_runs: int
 
 
-def load_protocol(ref_layout: bids.BIDSLayout, session) -> list[SeriesSchema]:
-    # load and check every series schema applicable to the session; raises ProtocolSchemaError
+def _as_list(value) -> list:
+    if value is None:
+        return [bids.layout.Query.NONE]
+    return list(value) if isinstance(value, (list, tuple)) else [value]
+
+
+def load_protocol(ref_layout: bids.BIDSLayout, session=None) -> list[SeriesSchema]:
+    # load and check every series schema applicable to the session label(s):
+    # schemas of those sessions and schemas factored across sessions; raises ProtocolSchemaError
+    sessions = _as_list(session)
+    if bids.layout.Query.NONE not in sessions:
+        sessions.append(bids.layout.Query.NONE)
     protocol = []
-    for ref_sidecar in ref_layout.get(session=[session, None], extension=".json"):
+    for ref_sidecar in ref_layout.get(session=sessions, extension=".json"):
         relpath = ref_sidecar.relpath
         try:
             sidecar_schema = json.loads(Path(ref_sidecar.path).read_text())
@@ -98,7 +149,6 @@ def validate(bids_layout: bids.BIDSLayout, **entities: dict[str, str | list]):
     subjects = bids_layout.get_subject(subject=entities.pop("subject"))
 
     is_multisession = len(bids_layout.get_session())
-    is_session_specific = len(ref_layout.get_session())
     if is_multisession:
         lgr.info("The dataset is multi-session.")
 
@@ -117,12 +167,12 @@ def validate(bids_layout: bids.BIDSLayout, **entities: dict[str, str | list]):
 
         for subject in subjects:
             query_entities["subject"] = subject
-            if is_session_specific:
-                sessions = [query_entities["session"]]
+            subject_sessions = bids_layout.get_session(subject=subject, session=entities["session"])
+            if "session" in series.entities:
+                # session-specific series: only checked for that session, when validated
+                sessions = [s for s in subject_sessions if s == series.entities["session"]]
             else:
-                sessions = bids_layout.get_session(subject=subject, session=entities["session"]) or [
-                    bids.layout.Query.NONE
-                ]
+                sessions = subject_sessions or [bids.layout.Query.NONE]
 
             for session in sessions:
                 session_label = "ses-" + session if isinstance(session, str) else ""
@@ -149,17 +199,17 @@ def validate(bids_layout: bids.BIDSLayout, **entities: dict[str, str | list]):
                     if may_be_absent:
                         lgr.info("optional %s not present for sub-%s %s", series.relpath, subject, session_label)
                     else:
-                        yield BIDSFileError(f"Missing series {expected_sidecar}")
+                        yield _with_file(MissingSeriesError(f"Missing series {expected_sidecar}"), expected_sidecar)
                     continue  # run counts only apply to present series
 
                 num_runs = len(acquisitions)
                 if num_runs < series.min_runs:
-                    yield BIDSFileError(
-                        f"Expected at least {series.min_runs} runs for {expected_sidecar}, found {num_runs}"
+                    yield _with_file(
+                        RunCountError(f"Expected at least {series.min_runs} runs, found {num_runs}"), expected_sidecar
                     )
                 elif num_runs > series.max_runs:
-                    yield BIDSFileError(
-                        f"Expected at most {series.max_runs} runs for {expected_sidecar}, found {num_runs}"
+                    yield _with_file(
+                        RunCountError(f"Expected at most {series.max_runs} runs, found {num_runs}"), expected_sidecar
                     )
 
                 for acq in acquisitions:
@@ -185,7 +235,7 @@ def validate(bids_layout: bids.BIDSLayout, **entities: dict[str, str | list]):
         if acq.entities["datatype"] in unsupported:
             continue
         if acq.has_sidecar:
-            yield BIDSFileError(f"Unexpected acquisition {acq.relpath}")
+            yield _with_file(UnexpectedAcquisitionError("Unexpected acquisition (no series schema)"), acq.relpath)
         else:
             lgr.debug("ignoring %s: no acquisition sidecar and no series schema", acq.relpath)
 
@@ -216,14 +266,7 @@ def process_validation(layout, subject, session):
         return False
     for error in errors:
         no_error = False
-
-        lgr.error(
-            "%s %s %s : %s",
-            error.__class__.__name__,
-            error.__notes__[0] if hasattr(error, "__notes__") else "",
-            ".".join([str(e) for e in error.absolute_path]),
-            error.message,
-        )
+        lgr.error("%s", format_error(error))
         lgr.debug(error)
     if no_error:
         lgr.info("The dataset was successfully checked as compliant to the protocol.")

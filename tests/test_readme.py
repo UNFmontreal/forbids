@@ -56,3 +56,15 @@ def test_readme_rule_examples():
             assert rule.evaluate(session) is (outcome == "may be absent"), (rule_text, outcome)
     schema = _readme_schema_example()
     compile_rule(schema["bids"]["optional"])
+
+
+def test_readme_usage_matches_cli():
+    from forbids.cli.run import build_parser
+
+    text = README.read_text()
+    match = re.search(r"<!-- README usage: validated by tests/test_readme.py -->\n```\n(.*?)\n```", text, re.S)
+    assert match, "usage block not found in README"
+    documented = match.group(1).splitlines()
+    (subcommands,) = (a for a in build_parser()._actions if a.dest == "command")
+    actual = [" ".join(sub.format_usage().removeprefix("usage: ").split()) for sub in subcommands.choices.values()]
+    assert documented == actual

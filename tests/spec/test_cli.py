@@ -106,7 +106,6 @@ def test_no_session_label(bids_builder):
 # --- Requirement: Error reporting -----------------------------------------------------------
 
 
-@pytest.mark.xfail(strict=True, reason="#18 error lines show exception class names, not error kinds")
 def test_metadata_error_report(bids_builder):
     root = _two_session_dataset(bids_builder, ses2_t1w=dict(T1W_PARAMS, RepetitionTime=2.5))
     proc = run_cli("validate", str(root), "--participant-label", "01", "--session-label", "2")
@@ -122,7 +121,6 @@ def test_metadata_error_report(bids_builder):
 # --- Requirement: Unknown command ------------------------------------------------------------
 
 
-@pytest.mark.xfail(strict=True, reason="#9 unknown command exits silently")
 def test_typo_in_command(bids_builder):
     root = bids_builder(series_data(TWO_PRISMA, {("anat", "T1w"): T1W_PARAMS}))
     proc = run_cli("valdiate", str(root))
@@ -135,7 +133,6 @@ def test_typo_in_command(bids_builder):
 # --- Requirement: Debug logging ---------------------------------------------------------------
 
 
-@pytest.mark.xfail(strict=True, reason="#19 DEBUG shows source locations but filters debug messages")
 def test_debug_enabled(bids_builder):
     root = _two_session_dataset(bids_builder)
     proc = run_cli("validate", str(root), "--participant-label", "01", "--session-label", "1", env={"DEBUG": "1"})

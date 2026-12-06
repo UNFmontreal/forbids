@@ -8,10 +8,29 @@ It aims to check that all planned sequences have been acquired (allowing optiona
 It is designed for multi-centric/multi-vendor studies: the sequence parameters constraint can be set conditional to Manufacturer/Model/Instrument/SoftwareVersion.
 
 
-## design
+## usage
 
-- `forbids init <bids_path>` : create a `.forbids` folder that contains a BIDS-like structure with json schemas for each series in a BIDS dataset with a set of sessions from each scanner.
-- `forbids validate <bids_path> --participant-label <sub> [--session-label <ses>]` : validate the subject/session against the schema found in `.forbids` by validating all schema files against the subject/session BIDS files and checking for missing or extra/unwanted BIDS files.
+<!-- README usage: validated by tests/test_readme.py -->
+```
+forbids init [-h] [--session-specific] [--scanner-specific] [--version-specific] bids_path
+forbids validate [-h] [--participant-label LABEL [LABEL ...]] [--session-label LABEL [LABEL ...]] bids_path
+```
+
+- `forbids init <bids_path>`: generate the protocol schema in `<bids_path>/.forbids/` (a BIDS-like structure with one series schema per series) from exemplar data, e.g. pilot sessions from each scanner.
+  - `--session-specific`: one schema per session, when sessions follow different protocols (default: schemas shared across sessions);
+  - `--scanner-specific`: allow schemas specific to a scanner instance (the modality's `uid_tags`, e.g. `DeviceSerialNumber` for MRI);
+  - `--version-specific`: allow schemas specific to the scanner software version (`version_tags`, e.g. `SoftwareVersions`).
+
+  Each series that cannot be modeled is reported; the command exits with a non-zero status if any series failed.
+- `forbids validate <bids_path> --participant-label <sub> [--session-label <ses>]`: validate the subject(s)/session(s) against the schema in `.forbids/`, checking the metadata of each acquisition and missing or unexpected series. Without `--session-label`, all sessions are validated. The command exits with a non-zero status if any error is found.
+
+Each error is reported on one line with its kind (`metadata`, `instrument`, `missing`, `unexpected`, `runs`, `sidecar`, `rule`), the file or expected path, the metadata field when applicable, and a message, e.g.:
+
+```
+ERROR    metadata sub-01/ses-2/anat/sub-01_ses-2_T1w.nii.gz RepetitionTime: 2.3 was expected (found 2.5)
+```
+
+Set the `DEBUG` environment variable for verbose logging with source locations.
 
 ## series schema format
 
