@@ -63,9 +63,9 @@
 
 ## 8. Phase Z — Integration verification
 
-- [ ] 8.1 Confirm no `xfail` markers remain under `tests/spec`; verify with `grep -r xfail tests/spec` returning nothing and `pytest` passing
-- [ ] 8.2 Run the spine-generic integration test locally; verify `pytest -m integration` passes
-- [ ] 8.3 Reconcile specs with any corrections made during implementation; verify `openspec validate baseline-specs --strict` passes
+- [x] 8.1 Confirm no `xfail` markers remain under `tests/spec`; verify with `grep -r xfail tests/spec` returning nothing and `pytest` passing
+- [x] 8.2 Run the spine-generic integration test locally; verify `pytest -m integration` passes
+- [x] 8.3 Reconcile specs with any corrections made during implementation; verify `openspec validate baseline-specs --strict` passes
 
 ## Workflow follow-up
 
