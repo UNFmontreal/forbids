@@ -9,6 +9,7 @@ FROM python:${PYTHON_VERSION}-slim AS builder
 
 ENV PIP_DISABLE_PIP_VERSION_CHECK=1 \
     PIP_NO_COMPILE=1 \
+    FLIT_ROOT_INSTALL=1 \
     PYTHONDONTWRITEBYTECODE=1
 
 # flit lives in the builder's system python only, so it (and its deps) never reach the venv.
