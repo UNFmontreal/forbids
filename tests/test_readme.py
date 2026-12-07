@@ -9,13 +9,16 @@ import jsonschema
 from forbids.rules import compile_rule
 from forbids.schema import get_validator
 
-README = Path(__file__).resolve().parents[1] / "README.md"
+ROOT = Path(__file__).resolve().parents[1]
+README = ROOT / "README.md"
+SCHEMA_DOC = ROOT / "docs" / "schema.md"
+RULES_DOC = ROOT / "docs" / "optional-rules.md"
 
 
 def _readme_schema_example():
-    text = README.read_text()
-    match = re.search(r"<!-- README example: validated by tests/test_readme.py -->\n```json\n(.*?)\n```", text, re.S)
-    assert match, "series schema example not found in README"
+    text = SCHEMA_DOC.read_text()
+    match = re.search(r"<!-- example: validated by tests/test_readme.py -->\n```json\n(.*?)\n```", text, re.S)
+    assert match, "series schema example not found in docs/schema.md"
     return json.loads(match.group(1))
 
 
@@ -42,8 +45,8 @@ class _Acq:
 
 
 def test_readme_rule_examples():
-    text = README.read_text()
-    table = text.split("<!-- README rules: validated by tests/test_readme.py -->", 1)[1]
+    text = RULES_DOC.read_text()
+    table = text.split("<!-- rules: validated by tests/test_readme.py -->", 1)[1]
     rows = re.findall(r"^\| `(.+?)` \| (may be absent|required) \| (may be absent|required) \|$", table, re.M)
     assert len(rows) == 4
     sessions = (
