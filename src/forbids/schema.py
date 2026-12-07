@@ -1,186 +1,155 @@
+"""JSON Schema generation and validation of acquisition metadata (series and variant schemas)."""
+
 from __future__ import annotations
 
-import keyword
 import logging
-import os
 import re
-from dataclasses import dataclass, make_dataclass
-from typing import (Annotated, Any, Dict, Iterator, Literal, NewType, Tuple,
-                    Union)
+from typing import Any
 
-import bids.layout
 import jsonschema
-import openapi_schema_validator.validators
-from apischema import discriminator, schema
-from apischema.json_schema import deserialization_schema
+
+from .instrument import INSTRUMENT_PROPERTY, instrument_key
 
 lgr = logging.getLogger(__name__)
-DEBUG = bool(os.environ.get("DEBUG", False))
-lgr.setLevel(logging.DEBUG if DEBUG else logging.INFO)
 
 FORBIDS_SCHEMA_FOLDER = ".forbids"
+JSON_SCHEMA_DIALECT = "https://json-schema.org/draft/2020-12/schema"
 
 # entities that differentiate files from the same series
 # where it might be None for one of the files.
 ALT_ENTITIES = ["reconstruction", "acquisition"]
 
-
-def tagpreset2type(tag: str, tag_preset: str, value: Any):
-    # Converts tag presets from config files into a typing with constraints
-
-    # Parameters:
-    #   tag: the name of the tag
-    #   tag_preset: the expression to set constraint from
-    #   value: the exemplar value to determine type and set constants
-
-    # Returns:
-    #   type: a python type with added apischema constraints
-    if tag_preset == "=":
-        if isinstance(value, list):
-            return Tuple[*[Literal[vv] for vv in value]]
-        else:
-            return Literal[value]
-    elif tag_preset == "*":
-        return type(value)
-    elif tag_preset.startswith("~="):
-        tag = NewType(tag, type(value))
-        tol = float(tag_preset[2:])
-        schema(min=value - tol, max=value + tol)(tag)
-        return tag
-    elif tag_preset.startswith("r"):
-        tag = NewType(tag, type(value))  # likely a string, check if this need enforcement
-        schema(pattern=re.compile(tag_preset[1:]))(tag)
-        return tag
-    else:
-        raise RuntimeError(f"Unsupported constraint for {tag} in the config file.")
+JSON_TYPES = {
+    bool: "boolean",
+    int: "integer",
+    float: "number",
+    str: "string",
+    list: "array",
+    dict: "object",
+    type(None): "null",
+}
 
 
-def struct2schemaprops(sidecar: dict, config_props: dict, schema_path: str) -> Iterator:
-    # from a example dictionary or list and matching config,
-    # generate dataclass fields definitions
-    # recursively creates subschema for dictionary values
+def json_type(value: Any) -> str:
+    """JSON type name of a metadata value (subclasses such as pybids' PaddedInt map to their base type)."""
+    exact = JSON_TYPES.get(type(value))
+    if exact:
+        return exact
+    for py_type, name in JSON_TYPES.items():
+        if py_type is not bool and isinstance(value, py_type):
+            return name
+    raise TypeError(f"unsupported metadata value type {type(value).__name__}")
 
-    # Parameters:
-    # sidecar: dict with exemplar values to determine type and constant
-    # config_props: dict with preset of how to validate tags
-    # schema_path: schema name to be postpended in recursive schema defs for uniqness
-    for k, tag_preset in config_props.items():
-        if k in sidecar:
-            v = sidecar[k]
-            k2 = k + ("__" if k in keyword.kwlist else "")
-            if isinstance(config_props[k], dict):
-                yield k2, sidecar2schema(v, tag_preset, f"{schema_path}_{k}")
-            elif isinstance(config_props[k], list):
-                yield k2, sidecar2schema(v, tag_preset, f"{schema_path}_{k}")
+
+def preset2schema(field: str, preset: str, value: Any) -> dict[str, Any]:
+    """Convert a tag preset from the tag configuration into a JSON Schema constraint.
+
+    field: dotted path of the metadata field (for error messages)
+    preset: the expression to set constraint from
+    value: the exemplar value to determine type and constants
+    """
+    if preset == "=":
+        return {"const": value}
+    if preset == "*":
+        return {"type": json_type(value)}
+    if isinstance(preset, str) and preset.startswith("~="):
+        tol = float(preset[2:])
+        return {"type": "number", "minimum": value - tol, "maximum": value + tol}
+    if isinstance(preset, str) and preset.startswith("r"):
+        pattern = preset[1:]
+        re.compile(pattern)
+        return {"type": "string", "pattern": pattern}
+    raise ValueError(f"Unsupported constraint preset {preset!r} for {field} in the tag configuration.")
+
+
+def metadata2schema(metadata: dict[str, Any], config_props: dict[str, Any], path: str = "") -> dict[str, Any]:
+    """From exemplar metadata and the tag configuration, generate an object schema.
+
+    It constrains configured fields present in the exemplar (recursively for nested objects).
+    """
+    properties = {}
+    for tag, preset in config_props.items():
+        if tag not in metadata:
+            continue
+        value = metadata[tag]
+        field = f"{path}{tag}"
+        if isinstance(preset, dict):
+            if isinstance(value, dict):
+                properties[tag] = metadata2schema(value, preset, f"{field}.")
             else:
-                yield k2, tagpreset2type(f"{schema_path}_{k}", tag_preset, v)
+                lgr.debug("skipping %s: configured as an object but exemplar value is %r", field, value)
+        else:
+            properties[tag] = preset2schema(field, preset, value)
+    return {"type": "object", "properties": properties, "required": list(properties)}
 
 
-def sidecar2schema(sidecar: dict, config_props: dict, subschema_name: str):
-    # from a exemplar sidecar and config, generate a schema
+def series_schema(variants: dict[str, dict[str, Any]]) -> dict[str, Any]:
+    """Assemble per-instrument variant schemas into a series schema.
 
-    # Parameters:
-    # sidecar: exemplar sidecar
-    # config_props: schema properties config
-    # subschema_name: name to give the subschema
-    return make_dataclass(subschema_name, fields=list(struct2schemaprops(sidecar, config_props, subschema_name)))
+    It enumerates the known instrument keys and applies each variant only to its instrument.
+    """
+    return {
+        "$schema": JSON_SCHEMA_DIALECT,
+        "type": "object",
+        "properties": {INSTRUMENT_PROPERTY: {"enum": sorted(variants)}},
+        "required": [INSTRUMENT_PROPERTY],
+        "allOf": [
+            {
+                "if": {"properties": {INSTRUMENT_PROPERTY: {"const": key}}, "required": [INSTRUMENT_PROPERTY]},
+                "then": variant,
+            }
+            for key, variant in variants.items()
+        ],
+    }
 
 
-def get_validator(sidecar_schema: dict) -> jsonschema.validators._Validator:
-    # return OpenApi validator for use of discriminator feature
-    validator_cls = openapi_schema_validator.validators.OAS31Validator
+def get_validator(sidecar_schema: dict[str, Any]) -> jsonschema.protocols.Validator:
+    """Return a draft 2020-12 validator, ignoring the forbids-specific `bids` block."""
+    sidecar_schema = {k: v for k, v in sidecar_schema.items() if k != "bids"}
+    validator_cls = jsonschema.Draft202012Validator
     validator_cls.check_schema(sidecar_schema)
-    # validator_cls = jsonschema.validators.validator_for(sidecar_schema)
     return validator_cls(sidecar_schema)
 
 
-def sidecars2unionschema(
-    sidecars_groups: dict[Any, list[bids.layout.BIDSJSONFile]],
-    bids_layout: bids.BIDSLayout,
-    config_props: dict,
-    series_entities: dict,
-    factor_entities: tuple = ("subject", "run"),
-) -> Annotated:
-    # from a set of grouped sidecars from different scanners generate a meta-schema
+def acquisitions2seriesschema(
+    acquisitions_groups: dict[Any, list[Any]],
+    config_props: dict[str, Any],
+) -> dict[str, Any]:
+    """From acquisitions (with `relpath` and own sidecar `metadata`) grouped by instrument, generate a series schema.
 
-    schema_name = bids_layout.build_path(series_entities, absolute_paths=False)[:-5] + "-"
-
-    subschemas = []
-    mapping_keys = []
-    for keys, sidecars in sidecars_groups.items():
+    There is one variant per group.
+    Raises jsonschema.ValidationError if a group's acquisitions are not consistent with its exemplar.
+    """
+    variants = {}
+    for keys, acquisitions in acquisitions_groups.items():
         instrument_tags = [k[0] for k in keys]
-        sidecars = list(sidecars)
         # generate schema from first exemplar
-        sc = sidecars[0]
-        lgr.info("generating schema from %s", sc.relpath)
-        metas = prepare_metadata(sc, instrument_tags)
-        mapping_keys.append(metas["__instrument__"])
-        subschema_name = schema_name + "".join([k.replace(".", "") for t, k in keys])
-        subschema_name = subschema_name.replace("_", "").replace("-", "")
-        # while subschema_name in subschemas:
-        #    subschema_name = subschema_name + "_copy"
-        subschema = sidecar2schema(metas, config_props, subschema_name)
-        # check if we can apply the schema from 1st sidecar to the others:
-        validator = get_validator(deserialization_schema(subschema, additional_properties=True))
-        for sidecar in sidecars[1:]:
-            lgr.info("validating schema from %s", sidecar.relpath)
-            # validate or raise
-            validator.validate(prepare_metadata(sidecar, instrument_tags))
-
-        subschemas.append(subschema)
-
-#    # if homogeneous (eg. single-site or single-vendor)
-#    if len(subschemas) == 1:
-#        return subschemas[0]
-
-    UnionModel = Annotated[
-        Union[tuple(subschemas)],
-        discriminator(
-            "__instrument__",
-            #            {k :sc.__name__ for k, sc in zip(mapping_keys, subschemas)}
-        ),
-    ]
-    print(UnionModel)
-
-    return UnionModel
-
-
-def compare_schema(sc1: dataclass, sc2: dataclass) -> bool:
-    # compares 2 dataclasses, not really useful now
-    match = True
-
-    sc1_props = sc1.__dataclass_fields__
-    sc2_props = sc2.__dataclass_fields__
-    sc1_props_keys = set(sc1_props.keys())
-    sc2_props_keys = set(sc2_props.keys())
-    lgr.debug("XOR: %s", str(set(sc1_props_keys).symmetric_difference(sc2_props_keys)))
-    for prop in sc1_props_keys.intersection(sc2_props_keys):
-        if isinstance(sc1_props[prop], type):
-            match = compare_schema(sc1_props[prop], sc2_props[prop])
-        t1, t2 = sc1_props[prop].type, sc2_props[prop].type
-        if t1 != t2:
-            if not hasattr(t1, "__supertype__") or t1.__supertype__ != t2.__supertype__:
-                lgr.debug(str((prop, sc1_props[prop].type, sc2_props[prop].type)))
-                match = False
-    return match
-
-
-def get_instrument_key(
-    sidecar_data: dict[str, Any],
-    instrument_tags: List[str],
-):
-    # composes a instrument key from the metadata and tags list
-    return "-".join([sidecar_data.get(instr_tag, "unknown") for instr_tag in instrument_tags])
+        exemplar = acquisitions[0]
+        lgr.info("generating schema from %s", exemplar.relpath)
+        metadata = prepare_metadata(exemplar.metadata, instrument_tags)
+        variant = metadata2schema(metadata, config_props)
+        # check if we can apply the schema from 1st acquisition to the others:
+        validator = get_validator(variant)
+        for acq in acquisitions[1:]:
+            lgr.info("validating schema from %s", acq.relpath)
+            error = jsonschema.exceptions.best_match(
+                validator.iter_errors(prepare_metadata(acq.metadata, instrument_tags))
+            )
+            if error is not None:
+                error.add_note(acq.relpath)
+                raise error
+        variants[metadata[INSTRUMENT_PROPERTY]] = variant
+    return series_schema(variants)
 
 
 def prepare_metadata(
-    sidecar: bids.layout.BIDSJSONFile,
-    instrument_tags: List[str],
-):
-    # prepares sidecar data for use with json_schema
+    metadata: dict[str, Any],
+    instrument_tags: list[str],
+) -> dict[str, Any]:
+    """Prepare acquisition metadata for use with json_schema by adding an aggregate tag of the instrument tags.
 
-    # rename conflictual keywords as the schema was created
-    sidecar_data = {k + ("__" if k in keyword.kwlist else ""): v for k, v in sidecar.get_dict().items()}
-    # create an aggregate tag of all schema-defined instrument tags
-    sidecar_data["__instrument__"] = get_instrument_key(sidecar_data, instrument_tags)
-    return sidecar_data
+    Raises instrument.MissingTagError if an instrument tag is absent.
+    """
+    prepared = dict(metadata)
+    prepared[INSTRUMENT_PROPERTY] = instrument_key(prepared, instrument_tags)
+    return prepared
