@@ -1,5 +1,6 @@
 """Synthetic BIDS dataset builder and metadata presets for tests."""
 
+# pylint: disable=too-many-locals
 from __future__ import annotations
 
 import json

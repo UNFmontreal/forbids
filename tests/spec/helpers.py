@@ -1,5 +1,6 @@
 """Dataset and hand-built protocol helpers shared by spec conformance tests."""
 
+# pylint: disable=missing-function-docstring
 from __future__ import annotations
 
 from pathlib import Path

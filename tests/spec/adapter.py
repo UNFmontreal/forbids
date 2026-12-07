@@ -4,6 +4,7 @@ Spec tests express behavior only through this module. When the implementation's
 API changes (phases A-F of the baseline-specs change), update this adapter, not the tests.
 """
 
+# pylint: disable=missing-class-docstring,missing-function-docstring,import-outside-toplevel
 from __future__ import annotations
 
 import json
@@ -209,7 +210,7 @@ def run_validate(root: Path, subject: str, session: str | None = None) -> Valida
             layout = bids.BIDSLayout(root)
             for error in validate(layout, subject=[subject], session=sessions):
                 result.issues.append(_normalize(error))
-        except Exception as exc:  # noqa: BLE001 - surfaced to tests as a load error
+        except Exception as exc:  # noqa: BLE001  # pylint: disable=broad-exception-caught
             result.load_error = exc
     finally:
         detach()
@@ -224,11 +225,13 @@ def run_validate(root: Path, subject: str, session: str | None = None) -> Valida
 
 def run_cli(*args: str, env: dict[str, str] | None = None) -> subprocess.CompletedProcess:
     full_env = dict(os.environ, PYTHONPATH=str(SRC), **(env or {}))
-    full_env.pop("DEBUG", None) if not (env and "DEBUG" in env) else None
+    if not (env and "DEBUG" in env):
+        full_env.pop("DEBUG", None)
     return subprocess.run(
         [sys.executable, "-m", "forbids.cli.run", *args],
         capture_output=True,
         text=True,
         env=full_env,
         timeout=300,
+        check=False,
     )
