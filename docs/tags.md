@@ -1,7 +1,7 @@
 # Tag configuration
 
 `forbids init` derives constraints from exemplar data using a per-modality tag configuration shipped in
-`src/forbids/config/<modality>_tags.json` (currently `mri_tags.json`). A BIDS datatype is supported when the BIDS
+`src/forbids/config/<modality>_tags.json` (currently `mri_tags.json`, `eeg_tags.json`, `meg_tags.json`, `ieeg_tags.json` and `pet_tags.json`; the EEG, MEG, iEEG and PET configurations are initial drafts to be tuned with real data). A BIDS datatype is supported when the BIDS
 schema maps it to a modality that has such a configuration.
 
 ## Instrument tags

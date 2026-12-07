@@ -163,12 +163,12 @@ def test_manually_documented_data(bids_builder):
 
 def test_unsupported_datatype_ignored(bids_builder):
     data = series_data({("01", None): SIEMENS_PRISMA}, {("anat", "T1w"): T1W_PARAMS})
-    data[bids_path("01", None, "eeg", "eeg", task="rest")] = {"SamplingFrequency": 512, "Manufacturer": "Biosemi"}
+    data[bids_path("01", None, "nirs", "nirs", task="rest")] = {"SamplingFrequency": 512, "Manufacturer": "Biosemi"}
     root = bids_builder(data)
     write_protocol(root, T1W_SCHEMA, T1W_PARAMS, [SIEMENS_PRISMA])
     result = run_validate(root, "01")
     assert result.compliant, result.issues
-    assert any("eeg" in r.getMessage() for r in result.logs if r.levelno == logging.WARNING)
+    assert any("nirs" in r.getMessage() for r in result.logs if r.levelno == logging.WARNING)
 
 
 # --- Requirement: Companion files not checked ------------------------------------------

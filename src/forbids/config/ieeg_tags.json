@@ -1,0 +1,43 @@
+{
+    "instrument": {
+        "uid_tags": [
+            "DeviceSerialNumber"
+        ],
+        "grouping_tags": [
+            "Manufacturer",
+            "ManufacturersModelName",
+            "ElectrodeManufacturer",
+            "ElectrodeManufacturersModelName"
+        ],
+        "version_tags": [
+            "SoftwareVersions"
+        ],
+        "other_tags": []
+    },
+    "properties": {
+        "DeviceSerialNumber": "*",
+        "ECGChannelCount": "=",
+        "ECOGChannelCount": "=",
+        "EEGChannelCount": "=",
+        "EMGChannelCount": "=",
+        "EOGChannelCount": "=",
+        "ElectrodeManufacturer": "*",
+        "ElectrodeManufacturersModelName": "*",
+        "EpochLength": "=",
+        "HardwareFilters": "=",
+        "Manufacturer": "*",
+        "ManufacturersModelName": "*",
+        "MiscChannelCount": "=",
+        "PowerLineFrequency": "=",
+        "RecordingType": "=",
+        "SEEGChannelCount": "=",
+        "SamplingFrequency": "=",
+        "SoftwareFilters": "=",
+        "SoftwareVersions": "*",
+        "TriggerChannelCount": "=",
+        "iEEGElectrodeGroups": "=",
+        "iEEGGround": "=",
+        "iEEGPlacementScheme": "=",
+        "iEEGReference": "="
+    }
+}

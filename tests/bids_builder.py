@@ -72,7 +72,7 @@ DWI_PARAMS = {
     "ProtocolName": "dwi",
 }
 
-DATATYPE_EXTENSIONS = {"eeg": ".edf", "meg": ".fif"}
+DATATYPE_EXTENSIONS = {"eeg": ".edf", "meg": ".fif", "ieeg": ".edf", "pet": ".nii.gz", "nirs": ".snirf"}
 
 
 def bids_path(
@@ -154,3 +154,29 @@ def series_data(
                 run_ent = {"run": str(run)} if n_runs > 1 else {}
                 data[bids_path(sub, ses, datatype, suffix, **entities, **run_ent)] = dict(params, **instrument)
     return data
+
+
+EEG_PARAMS = {
+    "SamplingFrequency": 512,
+    "PowerLineFrequency": 60,
+    "EEGReference": "CMS",
+    "SoftwareFilters": "n/a",
+    "EEGChannelCount": 64,
+    "TaskName": "rest",
+}
+BIOSEMI = {
+    "Manufacturer": "Biosemi",
+    "ManufacturersModelName": "ActiveTwo",
+    "CapManufacturer": "EasyCap",
+    "CapManufacturersModelName": "M10",
+}
+PET_PARAMS = {
+    "Units": "Bq/mL",
+    "AcquisitionMode": "list-mode",
+    "ReconMethodName": "OSEM",
+    "TracerName": "PIB",
+    "TracerRadionuclide": "C11",
+    "ModeOfAdministration": "bolus",
+    "InjectedRadioactivity": 300,
+}
+SIEMENS_PET = {"Manufacturer": "Siemens", "ManufacturersModelName": "HRRT"}

@@ -1,0 +1,44 @@
+{
+    "instrument": {
+        "uid_tags": [
+            "DeviceSerialNumber"
+        ],
+        "grouping_tags": [
+            "Manufacturer",
+            "ManufacturersModelName"
+        ],
+        "version_tags": [
+            "SoftwareVersions"
+        ],
+        "other_tags": []
+    },
+    "properties": {
+        "CapManufacturer": "*",
+        "CapManufacturersModelName": "*",
+        "ContinuousHeadLocalization": "=",
+        "DeviceSerialNumber": "*",
+        "DewarPosition": "=",
+        "ECGChannelCount": "=",
+        "ECOGChannelCount": "=",
+        "EEGChannelCount": "=",
+        "EEGPlacementScheme": "=",
+        "EEGReference": "=",
+        "EMGChannelCount": "=",
+        "EOGChannelCount": "=",
+        "EpochLength": "=",
+        "HardwareFilters": "=",
+        "HeadCoilFrequency": "~=1",
+        "MEGChannelCount": "=",
+        "MEGREFChannelCount": "=",
+        "Manufacturer": "*",
+        "ManufacturersModelName": "*",
+        "MiscChannelCount": "=",
+        "PowerLineFrequency": "=",
+        "RecordingType": "=",
+        "SEEGChannelCount": "=",
+        "SamplingFrequency": "=",
+        "SoftwareFilters": "=",
+        "SoftwareVersions": "*",
+        "TriggerChannelCount": "="
+    }
+}

@@ -7,7 +7,8 @@ import logging
 import jsonschema
 import pytest
 from adapter import read_series_schema, run_init, schema_files, variant_schema
-from bids_builder import (BOLD_PARAMS, DWI_PARAMS, SIEMENS_PRISMA, T1W_PARAMS,
+from bids_builder import (BIOSEMI, BOLD_PARAMS, DWI_PARAMS, EEG_PARAMS,
+                          PET_PARAMS, SIEMENS_PET, SIEMENS_PRISMA, T1W_PARAMS,
                           bids_path, series_data)
 
 
@@ -39,6 +40,36 @@ def test_mri_configuration(bids_builder):
     assert run_init(root).success
     fields = _constrained_fields(root, "sub-ref/anat/sub-ref_T1w.json")
     assert {"EchoTime", "RepetitionTime", "FlipAngle", "Manufacturer"} <= fields
+
+
+def test_eeg_meg_ieeg_pet_configurations(bids_builder):
+    data = series_data({("01", None): BIOSEMI, ("02", None): BIOSEMI}, {("eeg", "task-rest_eeg"): EEG_PARAMS})
+    data.update(series_data({("01", None): SIEMENS_PET, ("02", None): SIEMENS_PET}, {("pet", "pet"): PET_PARAMS}))
+    root = bids_builder(data)
+    result = run_init(root)
+    assert result.success
+    assert not any("unsupported" in m for m in result.messages(logging.WARNING))
+    assert {"SamplingFrequency", "EEGReference"} <= _constrained_fields(root, "sub-ref/eeg/sub-ref_task-rest_eeg.json")
+    assert {"TracerName", "ModeOfAdministration"} <= _constrained_fields(root, "sub-ref/pet/sub-ref_pet.json")
+
+
+def test_cap_identifies_eeg_instrument(bids_builder):
+    other_cap = dict(BIOSEMI, CapManufacturer="ActiCap")
+    data = series_data({("01", None): BIOSEMI, ("02", None): other_cap}, {("eeg", "task-rest_eeg"): EEG_PARAMS})
+    data[bids_path("02", None, "eeg", "eeg", task="rest")]["EEGReference"] = "Cz"
+    root = bids_builder(data)
+    assert run_init(root).success
+    schema = read_series_schema(root, "sub-ref/eeg/sub-ref_task-rest_eeg.json")
+    assert len(schema["allOf"]) == 2  # one variant per cap
+
+
+def test_pet_tracer_constrained_dose_not(bids_builder):
+    data = series_data({("01", None): SIEMENS_PET, ("02", None): SIEMENS_PET}, {("pet", "pet"): PET_PARAMS})
+    data[bids_path("02", None, "pet", "pet")]["InjectedRadioactivity"] = 250
+    root = bids_builder(data)
+    assert run_init(root).success
+    fields = _constrained_fields(root, "sub-ref/pet/sub-ref_pet.json")
+    assert "TracerName" in fields and "InjectedRadioactivity" not in fields
 
 
 # --- Requirement: Constrained fields only ---------------------------------------
@@ -155,8 +186,8 @@ def test_new_bids_datatype(bids_builder):
 
 def test_modality_without_configuration(bids_builder):
     data = series_data({("01", None): SIEMENS_PRISMA, ("02", None): SIEMENS_PRISMA}, {("anat", "T1w"): T1W_PARAMS})
-    data[bids_path("01", None, "eeg", "eeg", task="rest")] = {"SamplingFrequency": 512, "Manufacturer": "Biosemi"}
+    data[bids_path("01", None, "nirs", "nirs", task="rest")] = {"SamplingFrequency": 512, "Manufacturer": "Biosemi"}
     root = bids_builder(data)
     result = run_init(root)
-    assert any("eeg" in m for m in result.messages(logging.WARNING))
+    assert any("nirs" in m for m in result.messages(logging.WARNING))
     assert schema_files(root) == ["sub-ref/anat/sub-ref_T1w.json"]

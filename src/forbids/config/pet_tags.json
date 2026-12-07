@@ -1,0 +1,34 @@
+{
+    "instrument": {
+        "uid_tags": [],
+        "grouping_tags": [
+            "Manufacturer",
+            "ManufacturersModelName"
+        ],
+        "version_tags": [],
+        "other_tags": []
+    },
+    "properties": {
+        "AcquisitionMode": "=",
+        "AttenuationCorrection": "=",
+        "AttenuationCorrectionMethodReference": "*",
+        "DispersionConstant": "=",
+        "ImageDecayCorrected": "=",
+        "Manufacturer": "*",
+        "ManufacturersModelName": "*",
+        "ModeOfAdministration": "=",
+        "ReconFilterSize": "=",
+        "ReconFilterType": "=",
+        "ReconMethodImplementationVersion": "*",
+        "ReconMethodName": "=",
+        "ReconMethodParameterLabels": "=",
+        "ReconMethodParameterUnits": "=",
+        "ReconMethodParameterValues": "=",
+        "TracerName": "=",
+        "TracerRadionuclide": "=",
+        "TubingLength": "=",
+        "TubingType": "=",
+        "Units": "=",
+        "WithdrawalRate": "="
+    }
+}
