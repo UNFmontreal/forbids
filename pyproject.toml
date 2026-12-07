@@ -54,7 +54,7 @@ test = [
 ]
 
 [project.urls]
-Documentation = "https://github.com/UNFMontreal/forbids"
+Documentation = "https://unfmontreal.github.io/forbids/"
 Source = "https://github.com/UNFMontreal/forbids"
 Tracker = "https://github.com/UNFMontreal/forbids/issues"
 
