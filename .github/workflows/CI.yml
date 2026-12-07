@@ -10,9 +10,14 @@ on:
 
 jobs:
   validation:
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ['3.12', '3.13']
     uses: microsoft/action-python/.github/workflows/validation.yml@0.7.3
     with:
       workdir: '.'
+      python-version: ${{ matrix.python-version }}
 
   publish:
     uses: microsoft/action-python/.github/workflows/publish.yml@0.7.3
