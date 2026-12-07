@@ -26,7 +26,7 @@ class MissingTagError(KeyError):
 
 
 def tag_value(value: Any) -> str:
-    # string form of a tag value in an instrument key (numbers, eg. MagneticFieldStrength, included)
+    """String form of a tag value in an instrument key (numbers, eg. MagneticFieldStrength, included)."""
     if isinstance(value, str):
         return value
     if isinstance(value, bool):
@@ -54,6 +54,7 @@ class Resolution:
 
     @property
     def complete(self) -> bool:
+        """Whether every referenced field resolved to a single value."""
         return not self.missing and not self.ambiguous
 
 

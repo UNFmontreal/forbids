@@ -1,6 +1,8 @@
 #   -------------------------------------------------------------
 #   Licensed under the MIT License. See LICENSE in project root for information.
 #   -------------------------------------------------------------
+"""Generation of the protocol schema from exemplar data (`forbids init`)."""
+
 from __future__ import annotations
 
 import json
@@ -22,12 +24,14 @@ def initialize(
     uniform_sessions: bool = False,
     version_specific: bool = False,
 ) -> bool:
-    # generates schemas from exemplar data for all series
-    # (data files sharing entities, factoring subject, run and session if uniform_sessions)
-    # only acquisitions with their own sidecar are used as exemplars
-    # attempts to group exemplar data by shared instrument tags going from coarser to finer grouping
-    # if uniform_instruments is false, it also allows to group per unique instruments
+    """Generate schemas from exemplar data for all series.
 
+    A series is made of data files sharing entities, factoring subject, run and session if uniform_sessions.
+    Only acquisitions with their own sidecar are used as exemplars.
+    Exemplar data are grouped by shared instrument tags, going from coarser to finer grouping;
+    if uniform_instruments is false, it also allows to group per unique instruments.
+    Returns whether a schema could be generated for every series.
+    """
     factored = ("subject", "run") + (("session",) if uniform_sessions else ())
     failed = []
 
@@ -79,7 +83,7 @@ def _series_path(bids_layout: bids.BIDSLayout, series_entities: dict) -> str:
     return bids_layout.build_path(dict(series_entities, subject="ref", extension=".json"), absolute_paths=False)
 
 
-def generate_series_model(
+def generate_series_model(  # pylint: disable=too-many-arguments,too-many-positional-arguments,too-many-locals
     bids_layout: bids.BIDSLayout,
     series_entities: dict,
     series_acquisitions: list[bidsio.Acquisition],
@@ -88,10 +92,12 @@ def generate_series_model(
     uniform_instruments: bool = True,
     version_specific: bool = False,
 ) -> bool:
-    # generates the schema of a single series from its exemplar acquisitions (those with own sidecar)
-    # attempts to group exemplar data by shared instrument tags going from coarser to finer grouping
-    # if uniform_instruments is false, it also allows to group per unique instruments
+    """Generate the schema of a single series from its exemplar acquisitions (those with own sidecar).
 
+    Exemplar data are grouped by shared instrument tags, going from coarser to finer grouping;
+    if uniform_instruments is false, it also allows to group per unique instruments.
+    Returns whether a schema could be generated.
+    """
     grouping_tags = config["instrument"]["grouping_tags"].copy()
     if not uniform_instruments:
         # add instrument-uid based grouping as the last resort
@@ -162,7 +168,7 @@ def generate_series_model(
             "min_runs": min(present_runs),
             "max_runs": max(present_runs),
         }
-        with open(schema_path_abs, "w") as fd:
+        with open(schema_path_abs, "w", encoding="utf-8") as fd:
             json.dump(json_schema, fd, indent=2)
 
         lgr.info("Successfully generated schema with grouping %s", str(instrument_query_tags))
@@ -186,16 +192,18 @@ def _rule_literal(value) -> str:
     return repr(value) if isinstance(value, str) else str(value)
 
 
-def derive_optional(
+def derive_optional(  # pylint: disable=too-many-locals
     series_name: str,
     grouping_tags: list[str],
     sessions: list[tuple],
     runs: Counter,
     session_acquisitions: dict[tuple, list[bidsio.Acquisition]],
 ) -> bool | str:
-    # derive the `optional` rule of a series from its presence per instrument group:
-    # a group is required if all its sessions contain the series; the rule is true exactly for the other groups.
-    # only grouping tags with a single literal value in every session can be used in the rule.
+    """Derive the `optional` rule of a series from its presence per instrument group.
+
+    A group is required if all its sessions contain the series; the rule is true exactly for the other groups.
+    Only grouping tags with a single literal value in every session can be used in the rule.
+    """
     resolutions = {s: instrument.resolve(grouping_tags, session_acquisitions.get(s, [])) for s in sessions}
     rule_tags = []
     for tag in grouping_tags:

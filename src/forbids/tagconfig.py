@@ -36,7 +36,7 @@ def modality_config(modality: str) -> dict[str, Any] | None:
     if not config_file.is_file():
         return None
     lgr.debug("loading config %s", config_file)
-    return json.loads(config_file.read_text())
+    return json.loads(config_file.read_text(encoding="utf-8"))
 
 
 def datatype_config(datatype: str) -> dict[str, Any] | None:
@@ -46,4 +46,5 @@ def datatype_config(datatype: str) -> dict[str, Any] | None:
 
 
 def is_supported(datatype: str) -> bool:
+    """Whether a tag configuration exists for the datatype."""
     return datatype_config(datatype) is not None

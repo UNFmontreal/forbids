@@ -21,6 +21,9 @@ jobs:
 
   publish:
     uses: microsoft/action-python/.github/workflows/publish.yml@0.7.3
+    with:
+      workdir: '.'
+      python-version: '3.12'
     secrets:
       PYPI_PASSWORD: ${{ secrets.PYPI_PASSWORD }}
       TEST_PYPI_PASSWORD: ${{ secrets.TEST_PYPI_PASSWORD  }}

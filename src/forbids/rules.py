@@ -17,7 +17,7 @@ from __future__ import annotations
 import ast
 import operator
 from dataclasses import dataclass
-from typing import Any, Iterable
+from typing import Any, Iterable, NoReturn
 
 from . import instrument
 
@@ -42,12 +42,16 @@ class RuleEvaluationError(Exception):
 
 
 class MissingFieldError(RuleEvaluationError):
+    """Fields referenced by the rule are absent from all acquisitions of the session."""
+
     def __init__(self, fields: list[str]):
         super().__init__(f"missing field(s) {', '.join(fields)} in the session")
         self.fields = fields
 
 
 class AmbiguousFieldError(RuleEvaluationError):
+    """Fields referenced by the rule have several values across the acquisitions of the session."""
+
     def __init__(self, ambiguous: dict[str, dict[str, list[str]]]):
         details = "; ".join(
             f"{name} has values " + ", ".join(f"{value!r} ({', '.join(files)})" for value, files in values.items())
@@ -59,6 +63,8 @@ class AmbiguousFieldError(RuleEvaluationError):
 
 @dataclass(frozen=True)
 class Rule:
+    """A compiled `optional` rule."""
+
     text: str
     tree: ast.expr | None  # None for constant rules
     constant: bool | None
@@ -93,7 +99,7 @@ def compile_rule(value: bool | str) -> Rule:
     return Rule(value, tree, None, frozenset(fields))
 
 
-def _reject(node: ast.AST, text: str):
+def _reject(node: ast.AST, text: str) -> NoReturn:
     raise RuleError(f"invalid rule {text!r}: {ast.unparse(node)!r} is not allowed")
 
 

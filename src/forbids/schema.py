@@ -1,3 +1,5 @@
+"""JSON Schema generation and validation of acquisition metadata (series and variant schemas)."""
+
 from __future__ import annotations
 
 import logging
@@ -29,10 +31,10 @@ JSON_TYPES = {
 
 
 def json_type(value: Any) -> str:
-    # JSON type name of a metadata value (subclasses such as pybids' PaddedInt map to their base type)
-    for py_type, name in JSON_TYPES.items():
-        if type(value) is py_type:
-            return name
+    """JSON type name of a metadata value (subclasses such as pybids' PaddedInt map to their base type)."""
+    exact = JSON_TYPES.get(type(value))
+    if exact:
+        return exact
     for py_type, name in JSON_TYPES.items():
         if py_type is not bool and isinstance(value, py_type):
             return name
@@ -40,12 +42,12 @@ def json_type(value: Any) -> str:
 
 
 def preset2schema(field: str, preset: str, value: Any) -> dict[str, Any]:
-    # Converts a tag preset from the tag configuration into a JSON Schema constraint
+    """Convert a tag preset from the tag configuration into a JSON Schema constraint.
 
-    # Parameters:
-    #   field: dotted path of the metadata field (for error messages)
-    #   preset: the expression to set constraint from
-    #   value: the exemplar value to determine type and constants
+    field: dotted path of the metadata field (for error messages)
+    preset: the expression to set constraint from
+    value: the exemplar value to determine type and constants
+    """
     if preset == "=":
         return {"const": value}
     if preset == "*":
@@ -61,8 +63,10 @@ def preset2schema(field: str, preset: str, value: Any) -> dict[str, Any]:
 
 
 def metadata2schema(metadata: dict[str, Any], config_props: dict[str, Any], path: str = "") -> dict[str, Any]:
-    # from exemplar metadata and the tag configuration, generate an object schema
-    # constraining configured fields present in the exemplar (recursively for nested objects)
+    """From exemplar metadata and the tag configuration, generate an object schema.
+
+    It constrains configured fields present in the exemplar (recursively for nested objects).
+    """
     properties = {}
     for tag, preset in config_props.items():
         if tag not in metadata:
@@ -80,8 +84,10 @@ def metadata2schema(metadata: dict[str, Any], config_props: dict[str, Any], path
 
 
 def series_schema(variants: dict[str, dict[str, Any]]) -> dict[str, Any]:
-    # assemble per-instrument variant schemas into a series schema:
-    # an enumeration of known instrument keys, and each variant applied only to its instrument
+    """Assemble per-instrument variant schemas into a series schema.
+
+    It enumerates the known instrument keys and applies each variant only to its instrument.
+    """
     return {
         "$schema": JSON_SCHEMA_DIALECT,
         "type": "object",
@@ -98,7 +104,7 @@ def series_schema(variants: dict[str, dict[str, Any]]) -> dict[str, Any]:
 
 
 def get_validator(sidecar_schema: dict[str, Any]) -> jsonschema.protocols.Validator:
-    # return a draft 2020-12 validator, ignoring the forbids-specific `bids` block
+    """Return a draft 2020-12 validator, ignoring the forbids-specific `bids` block."""
     sidecar_schema = {k: v for k, v in sidecar_schema.items() if k != "bids"}
     validator_cls = jsonschema.Draft202012Validator
     validator_cls.check_schema(sidecar_schema)
@@ -109,10 +115,11 @@ def acquisitions2seriesschema(
     acquisitions_groups: dict[Any, list[Any]],
     config_props: dict[str, Any],
 ) -> dict[str, Any]:
-    # from acquisitions (with `relpath` and own sidecar `metadata`) grouped by instrument,
-    # generate a series schema with one variant per group
-    # raises jsonschema.ValidationError if a group's acquisitions are not consistent with its exemplar
+    """From acquisitions (with `relpath` and own sidecar `metadata`) grouped by instrument, generate a series schema.
 
+    There is one variant per group.
+    Raises jsonschema.ValidationError if a group's acquisitions are not consistent with its exemplar.
+    """
     variants = {}
     for keys, acquisitions in acquisitions_groups.items():
         instrument_tags = [k[0] for k in keys]
@@ -139,9 +146,10 @@ def prepare_metadata(
     metadata: dict[str, Any],
     instrument_tags: list[str],
 ) -> dict[str, Any]:
-    # prepares acquisition metadata for use with json_schema:
-    # adds an aggregate tag of all schema-defined instrument tags
-    # raises instrument.MissingTagError if an instrument tag is absent
+    """Prepare acquisition metadata for use with json_schema by adding an aggregate tag of the instrument tags.
+
+    Raises instrument.MissingTagError if an instrument tag is absent.
+    """
     prepared = dict(metadata)
     prepared[INSTRUMENT_PROPERTY] = instrument_key(prepared, instrument_tags)
     return prepared

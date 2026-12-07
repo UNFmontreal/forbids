@@ -38,28 +38,33 @@ class Acquisition:
 
     @property
     def has_sidecar(self) -> bool:
+        """Whether the acquisition has its own sidecar."""
         return self.metadata is not None
 
 
 def is_data_file(bids_file: bids.layout.BIDSFile) -> bool:
+    """Whether the file is an acquisition (has a datatype and is not a sidecar or companion file)."""
     entities = bids_file.get_entities(metadata=False)
     return "datatype" in entities and entities.get("extension") not in NON_DATA_EXTENSIONS
 
 
 def own_sidecar_path(data_path: str | Path) -> Path:
+    """Path of the sidecar of a data file: same folder and name, with the `.json` extension."""
     data_path = Path(data_path)
     stem = data_path.name.split(".")[0]
     return data_path.parent / f"{stem}.json"
 
 
 def read_own_sidecar(data_path: str | Path) -> dict[str, Any] | None:
+    """Content of the own sidecar of a data file, or None if it has none."""
     sidecar = own_sidecar_path(data_path)
     if not sidecar.exists():
         return None
-    return json.loads(sidecar.read_text())
+    return json.loads(sidecar.read_text(encoding="utf-8"))
 
 
 def acquisition(bids_file: bids.layout.BIDSFile) -> Acquisition:
+    """Acquisition for a data file, with its own sidecar metadata."""
     return Acquisition(
         file=bids_file,
         relpath=bids_file.relpath,

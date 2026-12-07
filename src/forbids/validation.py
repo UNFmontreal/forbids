@@ -1,3 +1,5 @@
+"""Validation of acquisitions against the protocol schema, reporting errors by kind."""
+
 from __future__ import annotations
 
 import json
@@ -16,41 +18,49 @@ lgr = logging.getLogger(__name__)
 
 
 class BIDSJSONError(ValidationError):
-    # class to represent BIDS metadata error
+    """BIDS metadata error."""
+
     kind = "metadata"
 
 
 class BIDSFileError(ValidationError):
-    # class to represent error of BIDS file missing or unexpected
+    """Error of a BIDS file missing or unexpected."""
+
     kind = "file"
 
 
 class MissingSeriesError(BIDSFileError):
-    # a required series is absent from a session
+    """A required series is absent from a session."""
+
     kind = "missing"
 
 
 class UnexpectedAcquisitionError(BIDSFileError):
-    # an acquisition (with its own sidecar) matching no series schema
+    """An acquisition (with its own sidecar) matching no series schema."""
+
     kind = "unexpected"
 
 
 class RunCountError(BIDSFileError):
-    # a present series has fewer or more runs than allowed
+    """A present series has fewer or more runs than allowed."""
+
     kind = "runs"
 
 
 class MissingSidecarError(BIDSFileError):
-    # class to represent an acquisition of a planned series without its own sidecar
+    """An acquisition of a planned series without its own sidecar."""
+
     kind = "sidecar"
 
 
 class RuleIssueError(ValidationError):
-    # class to represent an `optional` rule that cannot be evaluated for a session
+    """An `optional` rule that cannot be evaluated for a session."""
+
     kind = "rule"
 
 
 def _with_file(error: ValidationError, path: str) -> ValidationError:
+    """Attach the file (or expected path) the error is about."""
     error.add_note(path)
     return error
 
@@ -71,6 +81,7 @@ def error_file(error: ValidationError) -> str | None:
 
 
 def format_error(error: ValidationError) -> str:
+    """One-line report of an error: kind, file, field and message."""
     field = ".".join(str(p) for p in error.absolute_path)
     message = error.message
     if field and not isinstance(error.instance, (dict, list)):
@@ -79,12 +90,13 @@ def format_error(error: ValidationError) -> str:
 
 
 class ProtocolSchemaError(Exception):
-    # an invalid protocol schema file in the `.forbids` folder (detected before validating anything)
-    pass
+    """An invalid protocol schema file in the `.forbids` folder (detected before validating anything)."""
 
 
 @dataclass
 class SeriesSchema:
+    """A series schema of the protocol, with its validator and constraints."""
+
     relpath: str
     entities: dict
     validator: Any
@@ -95,14 +107,18 @@ class SeriesSchema:
 
 
 def _as_list(value) -> list:
+    """Session label(s) as a list; None stands for the session-less data."""
     if value is None:
         return [bids.layout.Query.NONE]
     return list(value) if isinstance(value, (list, tuple)) else [value]
 
 
 def load_protocol(ref_layout: bids.BIDSLayout, session=None) -> list[SeriesSchema]:
-    # load and check every series schema applicable to the session label(s):
-    # schemas of those sessions and schemas factored across sessions; raises ProtocolSchemaError
+    """Load and check every series schema applicable to the session label(s).
+
+    These are the schemas of those sessions and the schemas factored across sessions.
+    Raises ProtocolSchemaError if one is invalid.
+    """
     sessions = _as_list(session)
     if bids.layout.Query.NONE not in sessions:
         sessions.append(bids.layout.Query.NONE)
@@ -110,7 +126,7 @@ def load_protocol(ref_layout: bids.BIDSLayout, session=None) -> list[SeriesSchem
     for ref_sidecar in ref_layout.get(session=sessions, extension=".json"):
         relpath = ref_sidecar.relpath
         try:
-            sidecar_schema = json.loads(Path(ref_sidecar.path).read_text())
+            sidecar_schema = json.loads(Path(ref_sidecar.path).read_text(encoding="utf-8"))
         except json.JSONDecodeError as error:
             raise ProtocolSchemaError(f"{relpath}: invalid JSON: {error}") from None
         constraints = sidecar_schema.pop("bids", None)
@@ -138,10 +154,13 @@ def load_protocol(ref_layout: bids.BIDSLayout, session=None) -> list[SeriesSchem
     return protocol
 
 
-def validate(bids_layout: bids.BIDSLayout, **entities: dict[str, str | list]):
-    # validates the data specified by entities using the schema present in the `.forbids` folder
-    # raises ProtocolSchemaError before validating anything if the protocol schema is invalid
+def validate(  # pylint: disable=too-many-locals,too-many-branches,too-many-statements
+    bids_layout: bids.BIDSLayout, **entities: dict[str, str | list]
+):
+    """Validate the data specified by entities using the schema present in the `.forbids` folder.
 
+    Yields the errors found. Raises ProtocolSchemaError before validating anything if the protocol schema is invalid.
+    """
     ref_layout = bids.BIDSLayout(os.path.join(bids_layout.root, schema.FORBIDS_SCHEMA_FOLDER), validate=False)
     # series schemas for the session or ones factored at a higher level
     protocol = load_protocol(ref_layout, entities.get("session"))
@@ -241,22 +260,22 @@ def validate(bids_layout: bids.BIDSLayout, **entities: dict[str, str | list]):
 
 
 def _supported(acquisitions) -> set[str]:
+    """Datatypes of the acquisitions that have a tag configuration."""
     return {acq.entities["datatype"] for acq in acquisitions if tagconfig.is_supported(acq.entities["datatype"])}
 
 
 def add_path_note_to_error(validator, sidecar_data, filepath):
-    # add the path to the json files that triggers the error
-    # for better reporting in process_validation
-
+    """Add the path of the file that triggers the error, for better reporting in process_validation."""
     for error in validator.iter_errors(sidecar_data):
         error.add_note(filepath)
         yield error
 
 
 def process_validation(layout, subject, session):
-    # run validation on the BIDS layout and specified subject/session
-    # format errors for not-to-verbose pretty printing
+    """Run validation on the BIDS layout and specified subject/session, and log the errors found.
 
+    Returns whether the data complies to the protocol.
+    """
     no_error = True
     try:
         errors = list(validate(layout, subject=subject, session=session))

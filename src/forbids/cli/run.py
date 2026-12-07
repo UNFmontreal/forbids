@@ -1,8 +1,11 @@
+"""Command line interface: `forbids init` and `forbids validate`."""
+
 from __future__ import annotations
 
 import argparse
 import logging
 import os
+import sys
 
 import bids
 import coloredlogs
@@ -17,8 +20,11 @@ DEFAULT_FORMAT = "%(levelname)-8s %(message)s"
 
 
 def setup_logging() -> None:
-    # verbose logging with source locations when the DEBUG environment variable is set
-    # third-party libraries (pybids, bidsschematools) only report warnings
+    """Configure logging.
+
+    Verbose with source locations when the DEBUG environment variable is set;
+    third-party libraries (pybids, bidsschematools) only report warnings.
+    """
     debug = bool(os.environ.get("DEBUG", False))
     level = logging.DEBUG if debug else logging.INFO
     coloredlogs.install(level=level, fmt=DEBUG_FORMAT if debug else DEFAULT_FORMAT)
@@ -27,6 +33,7 @@ def setup_logging() -> None:
 
 
 def build_parser() -> argparse.ArgumentParser:
+    """Build the argument parser with its `init` and `validate` subcommands."""
     parser = argparse.ArgumentParser(prog="forbids", description="forbids - setup and validate protocol compliance")
     commands = parser.add_subparsers(dest="command", required=True, metavar="{init,validate}")
 
@@ -79,6 +86,7 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def main() -> None:
+    """Entry point: run the subcommand and exit with 0 on success, 1 otherwise."""
     args = build_parser().parse_args()
     setup_logging()
     layout = bids.BIDSLayout(os.path.abspath(args.bids_path))
@@ -92,7 +100,7 @@ def main() -> None:
         )
     else:
         success = process_validation(layout, subject=args.participant_label, session=args.session_label)
-    exit(0 if success else 1)
+    sys.exit(0 if success else 1)
 
 
 if __name__ == "__main__":
